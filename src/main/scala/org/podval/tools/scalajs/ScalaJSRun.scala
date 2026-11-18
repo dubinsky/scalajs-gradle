@@ -3,7 +3,6 @@ package org.podval.tools.scalajs
 import org.podval.tools.build.{Output, Runner, TestEnvironment}
 import org.podval.tools.node.NodeProject
 import org.podval.tools.nonjvm.{NonJvmTestEnvironment, Run}
-import org.podval.tools.util.Files
 import org.scalajs.jsenv.{Input, JSEnv, JSRun, RunConfig}
 import org.scalajs.jsenv.jsdomnodejs.JSDOMNodeJSEnv
 import org.scalajs.jsenv.nodejs.NodeJSEnv
@@ -42,7 +41,7 @@ final class ScalaJSRun(
       jsRun.close()
 
   override def testEnvironment(isScala3: Boolean): TestEnvironment[ScalaJSBackend.type] =
-    val (module: Report.Module, _: Path, input: Input) = link.module(jsEnvKind)
+    val (_: Report.Module, modulePath: Path, input: Input) = link.module(jsEnvKind)
 
     NonJvmTestEnvironment[ScalaJSBackend.type, TestAdapter](
       backend = ScalaJSBackend,
@@ -53,9 +52,8 @@ final class ScalaJSRun(
       ),
       loadFrameworksFromTestAdapter = _.loadFrameworks(_),
       closeTestAdapter = _.close(),
-      sourceMapper = module
-        .sourceMapName
-        .map((name: String) => Files.file(link.jsDirectory, name))
+      sourceMapper = ClosureCompilerSourceMapper
+        .sourceMapFile(modulePath.toFile)
         .map(ClosureCompilerSourceMapper(_)),
       isScala3 = isScala3
     )

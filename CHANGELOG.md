@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - Scala 3.8 and newer compiles get `-java-output-version:17` when the `ScalaCompile` task does not already set
   `-release` or `-java-output-version`.
+- Link and test no longer call the deprecated Scala.js 1.23 `Report.Module` methods `jsFileName` and `sourceMapName`.
+  The entry file name comes from `moduleFileName`.
+  The test source map comes from the `//# sourceMappingURL=` line in that JavaScript file.
 - dependency updates;
 
 ## [2.3.1] - 2026-11-01

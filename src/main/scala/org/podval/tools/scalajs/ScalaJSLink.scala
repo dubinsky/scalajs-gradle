@@ -50,7 +50,7 @@ final class ScalaJSLink(
 
     val path: Path = Files.file(
       directory = jsDirectory,
-      segments = module.jsFileName
+      segments = module.moduleFileName
     ).toPath
 
     val path2input: Path => Input = moduleKind match

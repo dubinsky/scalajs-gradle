@@ -4,15 +4,15 @@
 :toc: preamble
 :icons: font
 // INCLUDED ATTRIBUTES
-:attribute-gradleVersionForBadge: 9.9.0
+:attribute-gradleVersionForBadge: 9.9.1
 :attribute-pluginBackendProperty: org.podval.tools.backend
-:version-gradle: 9.9.0
+:version-gradle: 9.9.1
 :version-plugin: 2.3.1
 :version-scalanative: 0.5.12
-:version-scalajs: 1.22.0
+:version-scalajs: 1.23.0
 :version-framework-specs2-scala2: 4.23.0
 :version-framework-specs2-before-3-9: 5.9.1
-:version-scala: 3.10.0
+:version-scala: 3.10.1
 :version-scala-213: 2.13.18
 :version-scala-212: 2.12.21
 :version-sbt-test-interface: 1.0
@@ -21,7 +21,7 @@
 :version-node: 26.10.0
 :version-junit: 4.13.2
 :version-framework-junit4: 0.13.3
-:version-framework-junit4-scala-js: 1.22.0
+:version-framework-junit4-scala-js: 1.23.0
 :version-framework-junit4-scala-native: 0.5.12
 :version-framework-airspec: 2026.2.5
 :version-framework-hedgehog: 0.15.1
