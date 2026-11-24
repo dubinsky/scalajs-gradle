@@ -54,10 +54,6 @@ dependencies {
   testImplementation "org.scalatest:scalatest_3:$version_framework_scalatest"
 }
 
-podvalPublish {
-  gitHubRepository = 'dubinsky/scalajs-gradle'
-}
-
 ext.scalaTags = [
   'scala', 'scalajs', 'scalanative', 'crosscompile',
   'sbt', 'testing',
