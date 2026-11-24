@@ -21,7 +21,10 @@ object VersionsWriter:
     Files.splice(readmeFile, readmeBoundary, readmeAttributeLines)
 
   def gradlePropertiesLines: Seq[String] =
-    Seq(s"${Backend.property} = ${JvmBackend.name}") ++
+    Seq(
+      "gitHubRepository=dubinsky/scalajs-gradle",
+      s"${Backend.property} = ${JvmBackend.name}"
+    ) ++
       versions.map((name, version) => s"version_${name.replace('-', '_')} = $version")
 
   def readmeAttributeLines: Seq[String] =
