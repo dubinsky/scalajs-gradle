@@ -874,6 +874,7 @@ link {
   prettyPrint      = false
   useWebAssembly   = false           // emit WebAssembly (see below for constraints)
   useJSPI          = false           // enable js.async / js.await (needs a JSPI-capable JS engine)
+  minify           = false
 }
 ----
 
@@ -883,6 +884,20 @@ Setting `optimization` to `Full` enables:
 - `checkIR`
 - the Closure Compiler, unless `moduleKind` is `ESModule` (Closure does not support ES modules, and Scala.js has
   deprecated this use).
+
+`minify` maps to Scala.js `withMinify`.
+It stays off unless the build sets it, and it does not replace Closure.
+`link` and `testLink` take the same property.
+When Closure runs, Scala.js does not apply `minify`.
+When WebAssembly is off and Closure is off, `minify` is the JS minifier.
+When `useWebAssembly` is true, `minify` only turns Wasm debug info off.
+
+[source,groovy]
+----
+link {
+  minify = true
+}
+----
 
 When `useWebAssembly = true`, the following are required (see https://www.scala-js.org/doc/project/webassembly.html):
 
@@ -1163,16 +1178,40 @@ Configurable properties with their defaults are:
 [source,groovy]
 ----
 link {
-  mode     = 'debug' // one of: 'debug', 'release-fast', 'release-size', 'release-full'
-  lto      = 'none'  // one of: 'none', 'thin', 'full'
-  gc       = 'immix' // one of: 'none', 'boehm', 'immix', 'commix'
-  optimize = false
+  mode             = 'debug'   // one of: 'debug', 'release-fast', 'release-size', 'release-full'
+  lto              = 'none'    // one of: 'none', 'thin', 'full'
+  gc               = 'immix'   // one of: 'none', 'boehm', 'immix', 'commix'
+  optimize         = false
+  multithreading   = 'detect'  // one of: 'detect', 'true', 'false'
+  embedResources   = false
+  compileOptions   = []        // appended after Discover.compileOptions()
+  linkingOptions   = []        // appended after Discover.linkingOptions()
 }
 ----
 
-If not set explicitly, properties are set from the environment variables:
+If not set explicitly, `mode`, `lto`, `gc`, and `optimize` are set from the environment variables:
 
 - mode - `SCALANATIVE_MODE` - lto - `SCALANATIVE_LTO` - gc - `SCALANATIVE_GC` - optimize - `SCALANATIVE_OPTIMIZE`
+
+`multithreading` has no environment variable, unlike mode, lto, gc, and optimize.
+`detect` is the toolchain's detect behavior, not always on.
+`false` can fail the link for code that needs threads.
+`embedResources` stays false unless the build sets it.
+`compileOptions` and `linkingOptions` are extra arguments, not a replacement.
+They are appended after the options Scala Native discovers.
+`SCALANATIVE_COMPILE_OPTIONS` and `SCALANATIVE_LINKING_OPTIONS` still apply and are still not Gradle inputs.
+One element is one clang or linker argument.
+The plugin does not split it.
+
+[source,groovy]
+----
+link {
+  multithreading = 'true'
+  embedResources = true
+  compileOptions = ['-DFOO=1']
+  linkingOptions = ['-framework', 'CoreFoundation']
+}
+----
 
 For `ScalaNativeLinkTask.Main` tasks, property `mainClass` may also be configured.
 This is the class that will be run.

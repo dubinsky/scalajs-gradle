@@ -1,11 +1,12 @@
 package org.podval.tools.scalanative
 
 import org.gradle.api.Project
-import org.gradle.api.provider.Property
+import org.gradle.api.provider.{ListProperty, Property}
 import org.gradle.api.tasks.{CacheableTask, Input, Optional, OutputDirectory, OutputFile}
 import org.podval.tools.nonjvm.LinkTask
 import org.podval.tools.util.Tasks
 import java.io.File
+import scala.jdk.CollectionConverters.{ListHasAsScala, SeqHasAsJava}
 
 trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   protected def mainClass: Option[String]
@@ -22,6 +23,18 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   @Input def getOptimize: Property[Boolean]
   Optimize.convention(getOptimize)
 
+  @Input def getMultithreading: Property[String]
+  Multithreading.convention(getMultithreading)
+
+  @Input def getEmbedResources: Property[Boolean]
+  EmbedResources.convention(getEmbedResources)
+
+  @Input def getCompileOptions: ListProperty[String]
+  getCompileOptions.convention(List.empty.asJava)
+
+  @Input def getLinkingOptions: ListProperty[String]
+  getLinkingOptions.convention(List.empty.asJava)
+
   @Input def getProjectName: Property[String]
 
   @OutputDirectory final def getNativeDirectory: File = outputDirectory
@@ -33,6 +46,10 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
     gc = GC(getGc),
     optimize = Optimize(getOptimize),
     mode = Mode(getMode),
+    multithreading = Multithreading(getMultithreading),
+    embedResources = EmbedResources(getEmbedResources),
+    compileOptions = getCompileOptions.get.asScala.toList,
+    linkingOptions = getLinkingOptions.get.asScala.toList,
     baseDir = getNativeDirectory.toPath,
     projectName = getProjectName.get,
     mainClass = mainClass,

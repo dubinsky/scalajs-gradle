@@ -30,6 +30,9 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
   @Input def getUseJSPI: Property[Boolean]
   UseJSPI.convention(getUseJSPI)
 
+  @Input def getMinify: Property[Boolean]
+  Minify.convention(getMinify)
+
   @Input def getEsVersion: Property[String]
   ESVersion.convention(getEsVersion)
 
@@ -51,6 +54,7 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
     moduleInitializers = moduleInitializers,
     isTest = isTest,
     prettyPrint = getPrettyPrint.getOrElse(false),
+    minify = Minify(getMinify),
     runtimeClasspath = runtimeClasspath,
     output = output
   )

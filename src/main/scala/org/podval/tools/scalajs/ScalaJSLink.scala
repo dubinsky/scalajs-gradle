@@ -29,6 +29,7 @@ final class ScalaJSLink(
   moduleInitializers: Option[Seq[ModuleInitializer]],
   isTest: Boolean,
   prettyPrint: Boolean,
+  minify: Boolean,
   output: Output
 ) extends ScalaJSBuild(output) with Link[ScalaJSBackend.type]:
   def module(jsEnvKind: JSEnvKind): (Report.Module, Path, Input) =
@@ -108,6 +109,7 @@ final class ScalaJSLink(
       .withSemantics(if fullOptimization then Semantics.Defaults.optimized else Semantics.Defaults)
       .withModuleKind(moduleKindSJS)
       .withClosureCompiler(fullOptimization && (moduleKind != ModuleKind.ESModule))
+      .withMinify(minify)
       .withModuleSplitStyle(moduleSplitStyleSJS)
       .withESFeatures(_
         .withESVersion(esVersionSJS)

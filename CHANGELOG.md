@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Scala.js `link` and `testLink` take `minify` (default `false`), passed to `StandardConfig.withMinify`.
+  Full optimization still enables the Closure Compiler when `moduleKind` is not `ESModule`.
+  `minify` does not replace that.
+- Scala Native `link` and `testLink` take `multithreading` (`detect`, `true`, or `false`; default `detect`),
+  `embedResources` (default `false`), `compileOptions`, and `linkingOptions`.
+  The option lists default to empty and are appended after the options Scala Native discovers, including
+  `SCALANATIVE_COMPILE_OPTIONS` and `SCALANATIVE_LINKING_OPTIONS`.
 - Scala 3.8 and newer compiles get `-java-output-version:17` when the `ScalaCompile` task does not already set
   `-release` or `-java-output-version`.
 - Link and test no longer call the deprecated Scala.js 1.23 `Report.Module` methods `jsFileName` and `sourceMapName`.

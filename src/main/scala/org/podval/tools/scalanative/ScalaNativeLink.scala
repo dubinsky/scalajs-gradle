@@ -10,9 +10,13 @@ final class ScalaNativeLink(
   lto: LTO,
   gc: GC,
   optimize: Boolean,
+  mode: Mode,
+  multithreading: Multithreading,
+  embedResources: Boolean,
+  compileOptions: Seq[String],
+  linkingOptions: Seq[String],
   baseDir: Path,
   projectName: String,
-  mode: Mode,
   mainClass: Option[String],
   isTest: Boolean,
   classpath: Seq[Path],
@@ -33,12 +37,14 @@ final class ScalaNativeLink(
       .withBuildTarget(buildTarget)
       .withClang(interceptException(Discover.clang()))
       .withClangPP(interceptException(Discover.clangpp()))
-      .withCompileOptions(Discover.compileOptions())
-      .withLinkingOptions(Discover.linkingOptions())
+      .withCompileOptions(Discover.compileOptions() ++ compileOptions)
+      .withLinkingOptions(Discover.linkingOptions() ++ linkingOptions)
       .withLTO(ScalaNativeLink.toNative(lto))
       .withGC(ScalaNativeLink.toNative(gc))
       .withOptimize(optimize)
       .withMode(ScalaNativeLink.toNative(mode))
+      .withMultithreading(multithreading.toOption)
+      .withEmbedResources(embedResources)
 
     Config.empty
       .withClassPath(classpath)
