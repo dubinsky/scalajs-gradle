@@ -7,7 +7,7 @@ object Scalaprops extends ScalaTestFramework(
   nameSbt = "Scalaprops",
   group = "com.github.scalaprops",
   artifact = "scalaprops",
-  versionDefault = Version("0.12.0"),
+  versionDefault = Version("0.12.1"),
   className = "scalaprops.ScalapropsFramework",
   sharedPackages = List("scalaprops")
 )
