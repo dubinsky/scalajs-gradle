@@ -624,10 +624,12 @@ I want to thank all those who worked with me on these issues and fixes.
   contribution.
 * https://github.com/zio/zio/pull/10053[pull/10053] _Mention Gradle plugin for Scala.js and Scala
   Native._ Thank you to https://github.com/kyri-petrou[kyri-petrou] for approving.
-* https://github.com/zio/zio/pull/10120[pull/10120] _[test-sbt] More uniformity._ Thank you to
+* _https://github.com/zio/zio/pull/10120[pull/10120]_ _[test-sbt] More uniformity._ Thank you to
   https://github.com/narma[narma], https://github.com/He-Pin[He-Pin], and https://github.com/khajavi[khajavi] for
   encouragement; to https://github.com/kyri-petrou[kyri-petrou] and https://github.com/hearnadam[hearnadam] for
   reviewing and accepting my contribution.
+* https://github.com/zio/zio/issues/11506[issues/11506] _Scala 2 native artifacts fail to link with Scala Native 0.5.13_
+  Thank you to https://github.com/ghostdogpr[ghostdogpr] for fixing it and to https://github.com/987Nabil[987Nabil] for approving the fix.
 
 - https://scalacheck.org[ScalaCheck]:
 * https://github.com/typelevel/scalacheck/issues/1105[issues/1105] _sbt
