@@ -1,0 +1,5 @@
+repo: dubinsky/scalajs-gradle
+self: Podval/scalajs-gradle
+includes:
+  - repo: dubinsky/podval-gradle
+    path: Podval/podval-gradle
