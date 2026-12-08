@@ -14,7 +14,7 @@ jobs:
     steps:
       - name: Check out composite
         id: composites
-        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@f2773d7c648fc432d98ac7c3baec6461c4de177c
+        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@b29f7f61cea4891538462ac3e288af6b4342ea35
 
       - name: "Set up Java"
         uses: actions/setup-java@master
