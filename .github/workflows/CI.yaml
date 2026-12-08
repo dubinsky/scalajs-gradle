@@ -12,8 +12,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: "Check out the code"
-        uses: actions/checkout@master
+      - name: Check out composite
+        id: composites
+        uses: dubinsky/podval-gradle/.github/actions/composite-checkout@f2773d7c648fc432d98ac7c3baec6461c4de177c
 
       - name: "Set up Java"
         uses: actions/setup-java@master
@@ -22,6 +23,7 @@ jobs:
           distribution: 'temurin'
 
       - name: "Build and test"
+        working-directory: ${{ steps.composites.outputs.working-directory }}
         run: ./gradlew --no-daemon build
 
       - name: "Test Report"
@@ -29,7 +31,7 @@ jobs:
         if: success() || failure()
         with:
           name: "Gradle Tests"
-          path: build/test-results/test/*.xml
+          path: Podval/scalajs-gradle/build/test-results/test/*.xml
           reporter: java-junit
           fail-on-error: true
           fail-on-empty: 'true'
