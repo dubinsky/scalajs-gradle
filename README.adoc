@@ -294,6 +294,22 @@ To publish artifacts for multiple Scala versions:
 for v in '{version-scala}' '{version-scala-213}' '{version-scala-212}'; do ./gradlew clean publish -PscalaVersion=$v; done
 ----
 
+Every `check` pass compiles `src/main/scala` and `src/test/scala`.
+The `publish` pass compiles the main `scala` root.
+It does not compile `src/test/scala`.
+A file in a plain `scala` root that one of those passes compiles for more than one Scala version has to sit in the
+intersection of the Scala 2 and Scala 3 dialects.
+A Scala 3 compile that applies `org.podval.conventions` passes `-source:future`, which rejects `import pkg._`.
+A Scala 2 compile does not get `-source:future` or `-Xsource:3`, so it rejects `import pkg.*`.
+Sources compiled on both sides spell imports: `import pkg.Name` or `import pkg.{A, B}`.
+A version-specific root is compiled only for a matching version and may use that version's syntax.
+See <<scala-version-specific-sources>>.
+`cross-compile-example` is the checkout this loop is run from.
+Sixteen shared specs there spell their imports.
+`AirSpecScalaNativeTest` and `ZIOTestScalaNativeTest` live under `core/native/src/test/scala-3` and keep a wildcard
+import, because that root is compiled only for Scala 3.
+Those two are not part of the sixteen.
+
 [#scala-version-specific-sources]
 === Sources Specific to Scala Version
 Alongside the usual Scala source root `scala`, as in `src/main/scala` and `src/test/scala`, plugin includes sources from
@@ -314,6 +330,13 @@ resource roots are:
 Additional Scala sources and resources are included both in Scala compilation and archives that package Scala sources.
 
 This applies to Scala sources shared between the backends too.
+`SingleProject.addVersionSpecificSources` adds those directories with `SourceDirectorySet.srcDir`.
+The plain `scala` root stays.
+The same class in `scala/` and in `scala-3/` is two inputs of one compilation.
+`check` compiles the plain `src/main/scala` and `src/test/scala` roots for the selected version.
+`publish` compiles the plain `src/main/scala` root.
+A file those passes compile for more than one Scala version has to be valid Scala 2 and Scala 3, as described under
+"Building for Specific Scala Version".
 
 Since only sources and resources appropriate to the Scala version in use are added, to work on the version-specific
 sources and resources in the IDE, you need to set the Gradle property that selects the Scala version and re-load the
