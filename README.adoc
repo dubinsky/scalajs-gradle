@@ -280,12 +280,13 @@ To run tests for specific Scala version (for instance, in a CI pipeline):
 ./gradlew clean check -PscalaVersion={version-scala}
 ----
 
-To run tests for multiple Scala versions:
-
-[source,shell,subs="+attributes"]
-----
-for v in '{version-scala}' '{version-scala-213}' '{version-scala-212}'; do ./gradlew clean check -PscalaVersion=$v; done
-----
+The cross-compile example builds every supported Scala version with `bin/check-scala-versions`.
+That script is what its CI runs, and what you run locally from that checkout.
+The versions are the `versionDefault` values in `ScalaBinaryVersion`: 3.10.1, 3.7.4, 2.13.18, and 2.12.21.
+3.10.1 uses `scala3-library`.
+3.7.4 is the newest Scala 3 that still uses `scala-library`.
+The dependency-updates workflow does not rewrite the script.
+Change the script in the same commit that changes those defaults.
 
 To publish artifacts for multiple Scala versions:
 
@@ -304,7 +305,7 @@ A Scala 2 compile does not get `-source:future` or `-Xsource:3`, so it rejects `
 Sources compiled on both sides spell imports: `import pkg.Name` or `import pkg.{A, B}`.
 A version-specific root is compiled only for a matching version and may use that version's syntax.
 See <<scala-version-specific-sources>>.
-`cross-compile-example` is the checkout this loop is run from.
+`cross-compile-example` is the checkout where `bin/check-scala-versions` runs.
 Sixteen shared specs there spell their imports.
 `AirSpecScalaNativeTest` and `ZIOTestScalaNativeTest` live under `core/native/src/test/scala-3` and keep a wildcard
 import, because that root is compiled only for Scala 3.
