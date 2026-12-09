@@ -281,12 +281,9 @@ To run tests for specific Scala version (for instance, in a CI pipeline):
 ----
 
 The cross-compile example builds every supported Scala version with `bin/check-scala-versions`.
-That script is what its CI runs, and what you run locally from that checkout.
-The versions are the `versionDefault` values in `ScalaBinaryVersion`: 3.10.1, 3.7.4, 2.13.18, and 2.12.21.
-3.10.1 uses `scala3-library`.
-3.7.4 is the newest Scala 3 that still uses `scala-library`.
-The dependency-updates workflow does not rewrite the script.
-Change the script in the same commit that changes those defaults.
+Its CI and the composite drift job call that script.
+The version list is in the script.
+Update that script in the same commit that changes a `versionDefault` on `ScalaBinaryVersion`.
 
 To publish artifacts for multiple Scala versions:
 

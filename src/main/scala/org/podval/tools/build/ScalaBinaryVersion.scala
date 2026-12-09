@@ -24,6 +24,10 @@ sealed abstract class ScalaBinaryVersion(
 object ScalaBinaryVersion:
   val group: String = "org.scala-lang"
 
+  // cross-compile-example/bin/check-scala-versions repeats these versionDefaults.
+  // Update that script in the same commit. VersionsWriter does not: it rewrites
+  // this repository's gradle.properties and README attributes, and it has no entry
+  // for Scala3WithScala2Library.
   def all: Seq[ScalaBinaryVersion] = Seq(
     Scala3WithScala3Library,
     Scala3WithScala2Library,
