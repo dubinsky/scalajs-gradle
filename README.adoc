@@ -1649,7 +1649,7 @@ Framework-specific information for the frameworks that _are_ supported follows.
 |dev.zio:zio-test-sbt
 |jvm, js, native
 |{version-framework-ziotest}
-|
+|Scala Native only on Scala 3 until a ZIO release built with Scala Native 0.5.13
 
 |===
 
@@ -1686,7 +1686,9 @@ dependencies {
   testImplementation scalaBackend.testFramework(Specs2)
   testImplementation scalaBackend.testFramework(UTest, '{version-framework-utest}')
   testImplementation scalaBackend.testFramework(WeaverTest, '{version-framework-weaver-test}')
-  testImplementation scalaBackend.testFramework(ZioTest, '{version-framework-ziotest}')
+  if (!scalaBackend.native || scalaBackend.scala3) {
+    testImplementation scalaBackend.testFramework(ZioTest, '{version-framework-ziotest}')
+  }
 }
 ----
 
@@ -1721,7 +1723,9 @@ dependencies {
   testImplementation scalaBackend.testFramework(Specs2)
   testImplementation scalaBackend.testFramework(UTest)
   testImplementation scalaBackend.testFramework(WeaverTest)
-  testImplementation scalaBackend.testFramework(ZioTest)
+  if (!scalaBackend.native || scalaBackend.scala3) {
+    testImplementation scalaBackend.testFramework(ZioTest)
+  }
 }
 ----
 
@@ -1982,6 +1986,9 @@ object UTestNesting extends TestSuite {
 - ignoring a test: not supported;
 
 === ZIO Test
+
+Scala Native runs ZIO Test only on Scala 3 until a ZIO release built with Scala Native 0.5.13.
+ZIO 2.1.27 Scala 2 native jars fail to link with that linker.
 
 - test filtering: treats specific test case inclusions as wildcards, and instead of running just the named test cases
   runs all whose names contain the specified string, because the only test case name-based filtering that ZIO Test

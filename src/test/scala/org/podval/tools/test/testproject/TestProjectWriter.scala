@@ -38,8 +38,16 @@ final class TestProjectWriter(projectDir: File):
   )
 
   def writeSources(fixtures: Seq[Fixture]): Unit =
+    // `clean` removes build output only. A previous run of this project directory can leave a source
+    // for a fixture this run does not write, and that file is still compiled.
+    clearSources(isTest = false)
+    clearSources(isTest = true)
     writeSources(isTest = false, fixtures.flatMap(_.mainSources))
     writeSources(isTest = true , fixtures.flatMap(_.testSources))
+
+  private def clearSources(isTest: Boolean): Unit =
+    val directory: File = Files.fileSeq(projectDir, TestProjectWriter.sourcesPath(isTest))
+    Option(directory.listFiles).foreach(_.foreach(_.delete()))
 
 object TestProjectWriter:
   private def sourcesPath(isTest: Boolean): Seq[String] = Seq(

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- ZIO Test on Scala Native is limited to Scala 3 until a ZIO release built with Scala Native 0.5.13.
+  ZIO 2.1.27 Scala 2 native jars fail to link with that linker.
 - Scala.js `link` and `testLink` take `minify` (default `false`), passed to `StandardConfig.withMinify`.
   Full optimization still enables the Closure Compiler when `moduleKind` is not `ESModule`.
   `minify` does not replace that.
