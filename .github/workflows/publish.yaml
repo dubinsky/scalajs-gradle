@@ -1,0 +1,25 @@
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Annotated tag on master (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      contents: read
+    uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@40eb38725eed67d6cd0814a820aea8028dd3a66b
+    with:
+      tag: ${{ inputs.tag }}
+      action: portal
+    secrets:
+      GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+      GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
