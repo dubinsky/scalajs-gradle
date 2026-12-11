@@ -4,9 +4,9 @@
 :toc: preamble
 :icons: font
 // INCLUDED ATTRIBUTES
-:attribute-gradleVersionForBadge: 9.9.3
+:attribute-gradleVersionForBadge: 9.9.4
 :attribute-pluginBackendProperty: org.podval.tools.backend
-:version-gradle: 9.9.3
+:version-gradle: 9.9.4
 :version-plugin: 2.4.0
 :version-scalanative: 0.5.13
 :version-scalajs: 1.23.0
