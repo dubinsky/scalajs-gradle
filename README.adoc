@@ -194,7 +194,9 @@ For a submodule rather than the root, `include 'core'` before `includeBackendPro
 
 === Plugin Id
 Plugin is https://plugins.gradle.org/plugin/org.podval.tools.scalajs[published] on the
-https://plugins.gradle.org/[Gradle Plugin Portal]; to apply it to a Gradle project:
+https://plugins.gradle.org/[Gradle Plugin Portal].
+Publish it with `./gradlew publishPlugins`.
+To apply it to a Gradle project:
 
 [source,groovy,subs="+attributes"]
 ----
