@@ -6,7 +6,9 @@ import org.podval.tools.util.Files
 import scala.jdk.CollectionConverters.SeqHasAsJava
 import java.io.File
 
-final class TestProject(projectName: Seq[String]):
+// Builds whose daemon JVM arguments match share a Gradle daemon.
+// Non-empty `daemonJvmArguments` that no other project uses give this project's builds a daemon of their own.
+final class TestProject(projectName: Seq[String], daemonJvmArguments: Seq[String] = Seq.empty):
   val projectNameString: String = projectName.mkString("-")
   val pluginProjectDir: File = TestProject.root
   val projectDir: File = Files.file(
@@ -23,13 +25,19 @@ final class TestProject(projectName: Seq[String]):
     .create
     .withProjectDir(projectDir)
 
+  private def jvmArgsArgument(jvmArguments: Seq[String]): List[String] =
+    if jvmArguments.isEmpty then List.empty else List(s"-Dorg.gradle.jvmargs=${jvmArguments.mkString(" ")}")
+
+  // `run` and `build` keep the default daemon unless this project asks for a daemon of its own.
+  private def daemonArgument: List[String] = jvmArgsArgument(daemonJvmArguments)
+
   def test(commandLineIncludeTestNames: Seq[String]): TestResultsRetriever =
     // With ZIO Test on Scala.js and Scala Native, I get:
     //  The Daemon will expire immediately since the JVM garbage collector is thrashing.
     //  The currently configured max heap space is '512 MiB' and the configured max metaspace is '384 MiB'.
     // Settings from ~/.gradle/gradle.properties do not have effect when using GradleRunner,
     // and anyway, I need to bump the memory for running on the GitHub CI...
-    val javaArgument: Seq[String] = List("-Dorg.gradle.jvmargs='-Xmx16g'") // "-XX:MaxMetaspaceSize=512m -XX:+HeapDumpOnOutOfMemoryError"
+    val javaArgument: Seq[String] = jvmArgsArgument("-Xmx16g" +: daemonJvmArguments) // "-XX:MaxMetaspaceSize=512m -XX:+HeapDumpOnOutOfMemoryError"
 
     val testsArgument: List[String] =
       if commandLineIncludeTestNames.isEmpty
@@ -45,12 +53,12 @@ final class TestProject(projectName: Seq[String]):
     TestResultsRetriever(projectDir)
 
   def run: String = gradleRunner
-    .withArguments("run")
+    .withArguments((daemonArgument :+ "run").asJava)
     .build
     .getOutput
 
   def build(arguments: String*): String = gradleRunner
-    .withArguments(arguments.toList.asJava)
+    .withArguments((daemonArgument ++ arguments).asJava)
     .forwardOutput
     .build
     .getOutput
