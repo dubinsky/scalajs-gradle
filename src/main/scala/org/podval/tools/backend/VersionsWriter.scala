@@ -32,7 +32,7 @@ object VersionsWriter:
       versions.map((name, version) => s":version-$name: $version")
 
   private val gradleVersion: Version = Version("9.9.3")
-  private val pluginVersion: Version = Version("2.3.1")
+  private val pluginVersion: Version = Version("2.4.0")
 
   private def attributes: Seq[(String, String)] = Seq(
     "gradleVersionForBadge" -> gradleVersion.toString.replace("-", "--"),
