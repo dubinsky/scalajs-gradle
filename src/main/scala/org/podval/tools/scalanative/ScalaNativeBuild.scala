@@ -10,7 +10,7 @@ import scala.scalanative.build.Logger as LoggerN
 open class ScalaNativeBuild(output: Output) extends Build[LoggerN](output):
   final override protected val interceptedExceptions: Set[Class[? <: Exception]] = Set(
     classOf[scala.scalanative.build.BuildException],
-    classOf[org.scalajs.linker.interface.LinkingException]
+    classOf[scala.scalanative.linker.LinkingException]
   )
 
   final override protected def backendLogger: LoggerN = new LoggerN:

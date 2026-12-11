@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- Scala Native `link` and `linkTest` no longer fail with
+  `NoClassDefFoundError: org/scalajs/linker/interface/LinkingException` in a build whose only backend is Scala Native.
+  Scala Native's own `scala.scalanative.linker.LinkingException`, such as unreachable symbols,
+  is reported as a build failure message without a stack trace.
 - ZIO Test on Scala Native is limited to Scala 3 until a ZIO release built with Scala Native 0.5.13.
   ZIO 2.1.27 Scala 2 native jars fail to link with that linker.
 - Scala.js `link` and `testLink` take `minify` (default `false`), passed to `StandardConfig.withMinify`.

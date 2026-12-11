@@ -22,6 +22,7 @@ abstract class GroupingFunSpec extends AnyFunSpec:
   protected def testTaskMore: Seq[String] = Seq.empty
   protected def buildGradleFragments: Seq[String] = Seq.empty
   protected def checkRun: Boolean = false
+  protected def daemonJvmArguments: Seq[String] = Seq.empty
   protected def features: Seq[Feature]
   protected def fixtures: Seq[Fixture]
   protected def scalaVersions: Seq[ScalaVersion.Known] = ScalaBinaryVersion.all.map(_.scalaVersionDefault)
@@ -182,7 +183,7 @@ abstract class GroupingFunSpec extends AnyFunSpec:
     backend: Backend
   ): Unit =
     def createProject: TestProject =
-      val project: TestProject = TestProject(projectName)
+      val project: TestProject = TestProject(projectName, daemonJvmArguments)
       writeProject(
         project,
         scalaVersion,
@@ -217,7 +218,7 @@ abstract class GroupingFunSpec extends AnyFunSpec:
     backends: Set[Backend]
   ): Unit =
     def createProject: TestProject =
-      val project: TestProject = TestProject(projectName)
+      val project: TestProject = TestProject(projectName, daemonJvmArguments)
       writeProject(
         project,
         scalaVersion,
