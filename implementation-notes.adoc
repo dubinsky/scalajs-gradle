@@ -789,7 +789,9 @@ I want to thank:
 - and for encouraging my work
 - https://github.com/FlorianKirmaier[FlorianKirmaier] for encouragement,
   https://github.com/dubinsky/scalajs-gradle/pull/108[bug fixes], and an
-  https://github.com/dubinsky/scalajs-gradle/pull/115[attempt] to support Gradle 8 in addition to Gradle 9;
+  https://github.com/dubinsky/scalajs-gradle/pull/115[attempt] to support Gradle 8 in addition to Gradle 9
+- https://github.com/lolgab[lolgab] for a https://github.com/dubinsky/scalajs-gradle/issues/138[bug report] and the
+  https://github.com/dubinsky/scalajs-gradle/pull/137[fix];
 
 I want to thank the authors, contributors, and maintainers of:
 
