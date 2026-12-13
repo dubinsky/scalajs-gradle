@@ -9,4 +9,4 @@ permissions:
   issues: write
 jobs:
   dependency-updates:
-    uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@v0.4.0
+    uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@d87081680f0f44cfe2b915d227af9275f6c197a5 # v0.6.0
