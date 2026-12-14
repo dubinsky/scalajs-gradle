@@ -305,11 +305,9 @@ Sources compiled on both sides spell imports: `import pkg.Name` or `import pkg.{
 A version-specific root is compiled only for a matching version and may use that version's syntax.
 See <<scala-version-specific-sources>>.
 `cross-compile-example` is the checkout where `bin/check-scala-versions` runs.
-Sixteen shared specs there spell their imports.
+Shared specs there spell their imports.
 `AirSpecScalaNativeTest` lives under `core/native/src/test/scala-3` and keeps a wildcard import, because that root is
 compiled only for Scala 3.
-That spec is not part of the sixteen.
-`ZIOTestScalaNativeTest` lives under `core/native/src/test/scala` and spells its import.
 
 [#scala-version-specific-sources]
 === Sources Specific to Scala Version
