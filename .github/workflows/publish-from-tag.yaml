@@ -1,0 +1,63 @@
+# Loaded from master. The tag workflow has no secrets.
+# resolve runs only for a successful Publish tag started by cursor[bot],
+# so a desktop tag push does not request approval or upload.
+
+name: Publish from tag
+
+on:
+  workflow_run:
+    workflows: ["Publish tag"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.actor.login == 'cursor[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Select the annotated version tag
+        id: tag
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          test "$sha" = "$HEAD_SHA"
+          matches=()
+          while IFS= read -r name; do
+            [[ "$name" =~ ^v[0-9]+(\.[0-9]+)+$ ]] || continue
+            [[ "$(git cat-file -t "refs/tags/${name}")" == tag ]] || continue
+            peeled="$(git rev-parse "refs/tags/${name}^{}")"
+            [[ "$peeled" == "$sha" ]] || continue
+            matches+=("$name")
+          done < <(git --no-pager for-each-ref --format='%(refname:short)' refs/tags)
+          if [[ ${#matches[@]} -ne 1 ]]; then
+            echo "::error::expected exactly one annotated version tag on ${sha}, found ${#matches[@]}"
+            exit 1
+          fi
+          echo "tag=${matches[0]}" >> "$GITHUB_OUTPUT"
+
+  portal:
+    needs: resolve
+    permissions:
+      contents: read
+    uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@869b8d6d119258df8597043eac8ed85f22c3a7ad
+    with:
+      tag: ${{ needs.resolve.outputs.tag }}
+      action: portal
+    secrets:
+      GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
+      GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
