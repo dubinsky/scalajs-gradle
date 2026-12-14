@@ -32,7 +32,7 @@
 :version-framework-specs2: 5.11.0
 :version-framework-utest: 0.9.5
 :version-framework-weaver-test: 0.13.1
-:version-framework-ziotest: 2.1.27
+:version-framework-ziotest: 2.1.28
 // INCLUDED ATTRIBUTES
 
 image:https://github.com/dubinsky/scalajs-gradle/actions/workflows/CI.yaml/badge.svg[]
@@ -306,9 +306,10 @@ A version-specific root is compiled only for a matching version and may use that
 See <<scala-version-specific-sources>>.
 `cross-compile-example` is the checkout where `bin/check-scala-versions` runs.
 Sixteen shared specs there spell their imports.
-`AirSpecScalaNativeTest` and `ZIOTestScalaNativeTest` live under `core/native/src/test/scala-3` and keep a wildcard
-import, because that root is compiled only for Scala 3.
-Those two are not part of the sixteen.
+`AirSpecScalaNativeTest` lives under `core/native/src/test/scala-3` and keeps a wildcard import, because that root is
+compiled only for Scala 3.
+That spec is not part of the sixteen.
+`ZIOTestScalaNativeTest` lives under `core/native/src/test/scala` and spells its import.
 
 [#scala-version-specific-sources]
 === Sources Specific to Scala Version
@@ -1672,7 +1673,7 @@ Framework-specific information for the frameworks that _are_ supported follows.
 |dev.zio:zio-test-sbt
 |jvm, js, native
 |{version-framework-ziotest}
-|Scala Native only on Scala 3 until a ZIO release built with Scala Native 0.5.13
+|
 
 |===
 
@@ -1709,9 +1710,7 @@ dependencies {
   testImplementation scalaBackend.testFramework(Specs2)
   testImplementation scalaBackend.testFramework(UTest, '{version-framework-utest}')
   testImplementation scalaBackend.testFramework(WeaverTest, '{version-framework-weaver-test}')
-  if (!scalaBackend.native || scalaBackend.scala3) {
-    testImplementation scalaBackend.testFramework(ZioTest, '{version-framework-ziotest}')
-  }
+  testImplementation scalaBackend.testFramework(ZioTest, '{version-framework-ziotest}')
 }
 ----
 
@@ -1746,9 +1745,7 @@ dependencies {
   testImplementation scalaBackend.testFramework(Specs2)
   testImplementation scalaBackend.testFramework(UTest)
   testImplementation scalaBackend.testFramework(WeaverTest)
-  if (!scalaBackend.native || scalaBackend.scala3) {
-    testImplementation scalaBackend.testFramework(ZioTest)
-  }
+  testImplementation scalaBackend.testFramework(ZioTest)
 }
 ----
 
@@ -2009,9 +2006,6 @@ object UTestNesting extends TestSuite {
 - ignoring a test: not supported;
 
 === ZIO Test
-
-Scala Native runs ZIO Test only on Scala 3 until a ZIO release built with Scala Native 0.5.13.
-ZIO 2.1.27 Scala 2 native jars fail to link with that linker.
 
 - test filtering: treats specific test case inclusions as wildcards, and instead of running just the named test cases
   runs all whose names contain the specified string, because the only test case name-based filtering that ZIO Test
