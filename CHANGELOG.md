@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+- ZIO Test runs on Scala Native for Scala 2.12 and 2.13.
+  ZIO 2.1.28 is built with Scala Native 0.5.13.
 - chore: dependency updates
 
 ## [2.4.0] - 2026-12-11
