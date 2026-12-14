@@ -85,3 +85,11 @@ gradlePlugin {
     }
   }
 }
+
+tasks.register('writeVersions', JavaExec) {
+  group = 'build'
+  description = 'Rewrite gradle.properties and the README attribute block from VersionsWriter.'
+  classpath = sourceSets.main.runtimeClasspath
+  mainClass = 'org.podval.tools.backend.VersionsWriter'
+  dependsOn tasks.named('classes')
+}
