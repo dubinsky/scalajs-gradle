@@ -1,6 +1,7 @@
 package org.podval.tools.node
 
 import org.gradle.api.DefaultTask
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.{Input, TaskAction}
 import org.gradle.work.DisableCachingByDefault
 
@@ -8,10 +9,15 @@ import org.gradle.work.DisableCachingByDefault
 abstract class NodeTask extends DefaultTask with NodeProjectTask:
   // setArguments() can not be declared here, and is instead declared in subclasses,
   // since it is annotated - and annotation arguments must be constant...
-  private var arguments: String = ""
-  final protected def argumentsInternal(arguments: String): Unit = this.arguments = arguments
-  @Input def getArguments: String = arguments
-  final protected def argumentsList: List[String] = arguments.split(" ").toList
+  // A concrete Property: Gradle does not inject an abstract getter on this Scala class.
+  private lazy val argumentsProperty: Property[String] =
+    val property: Property[String] = getProject.getObjects.property(classOf[String])
+    property.convention("")
+    property
+
+  @Input def getArguments: Property[String] = argumentsProperty
+
+  final protected def argumentsList: List[String] = getArguments.get.split(" ").toList
 
 object NodeTask:
   @DisableCachingByDefault(because = "Runs a node command.")
@@ -22,7 +28,7 @@ object NodeTask:
       option = "node-arguments",
       description = "The command to execute with 'node'."
     )
-    def setArguments(arguments: String): Unit = argumentsInternal(arguments)
+    def setArguments(arguments: String): Unit = getArguments.set(arguments)
 
   @DisableCachingByDefault(because = "Runs an npm command.")
   abstract class NpmRunTask extends NodeTask:
@@ -32,4 +38,4 @@ object NodeTask:
       option = "npm-arguments",
       description = "The command to execute with 'npm'."
     )
-    def setArguments(arguments: String): Unit = argumentsInternal(arguments)
+    def setArguments(arguments: String): Unit = getArguments.set(arguments)
