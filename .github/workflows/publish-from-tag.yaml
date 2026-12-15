@@ -54,7 +54,7 @@ jobs:
     needs: resolve
     permissions:
       contents: read
-    uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@869b8d6d119258df8597043eac8ed85f22c3a7ad
+    uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
     with:
       tag: ${{ needs.resolve.outputs.tag }}
       action: portal

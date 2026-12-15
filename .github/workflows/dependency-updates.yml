@@ -5,8 +5,13 @@ on:
     - cron: "0 12 * * 1"
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
   issues: write
 jobs:
   dependency-updates:
-    uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@d87081680f0f44cfe2b915d227af9275f6c197a5 # v0.6.0
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: dubinsky/podval-gradle/.github/workflows/dependency-updates.yml@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
