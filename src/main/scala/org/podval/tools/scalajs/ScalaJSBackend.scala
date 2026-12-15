@@ -88,4 +88,6 @@ object ScalaJSBackend extends NonJvmBackend(
   ): Unit =
     super.apply(project, jvmPluginServices, isRunningInIntelliJ)
 
+    ScalaJSLinkTask.configureTasks(project)
+    ScalaJSRunTask.configureTasks(project)
     NodeExtension.create(project)

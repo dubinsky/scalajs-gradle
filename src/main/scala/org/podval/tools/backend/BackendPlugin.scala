@@ -53,13 +53,9 @@ final class BackendPlugin @Inject(
         .findByType(project.getGradle, classOf[ScalaSettingsExtension])
         .map(_.getBackend.getOrNull)
         .flatMap(name => Option(name).filter(_.nonEmpty))
-    .map: (backendName: String) => 
+    .map: (backendName: String) =>
       Backend
-        .all
-        .find((backend: Backend) =>
-          backendName.toLowerCase == backend.name      .toLowerCase ||
-          backendName.toLowerCase == backend.sourceRoot.toLowerCase
-        )
+        .parse(backendName)
         .getOrElse:
           error(mkMessage(s"unknown Scala backend '$backendName'"))
     .getOrElse:

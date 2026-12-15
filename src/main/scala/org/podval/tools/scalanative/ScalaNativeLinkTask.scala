@@ -12,22 +12,16 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   protected def mainClass: Option[String]
 
   @Input def getMode: Property[String]
-  Mode.convention(getMode)
-  
+
   @Input def getLto: Property[String]
-  LTO.convention(getLto)
 
   @Input def getGc: Property[String]
-  GC.convention(getGc)
 
   @Input def getOptimize: Property[Boolean]
-  Optimize.convention(getOptimize)
 
   @Input def getMultithreading: Property[String]
-  Multithreading.convention(getMultithreading)
 
   @Input def getEmbedResources: Property[Boolean]
-  EmbedResources.convention(getEmbedResources)
 
   @Input def getCompileOptions: ListProperty[String]
   getCompileOptions.convention(List.empty.asJava)
@@ -64,6 +58,18 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
 object ScalaNativeLinkTask:
   def configureTasks(project: Project): Unit =
     val projectName: String = project.getName
+    val providers = project.getProviders
+    Tasks.configureEach(
+      project,
+      classOf[ScalaNativeLinkTask],
+      (task: ScalaNativeLinkTask) =>
+        Mode.convention(task.getMode, providers)
+        LTO.convention(task.getLto, providers)
+        GC.convention(task.getGc, providers)
+        Optimize.convention(task.getOptimize, providers)
+        Multithreading.convention(task.getMultithreading, providers)
+        EmbedResources.convention(task.getEmbedResources, providers)
+    )
     Tasks.configureEach(project, classOf[Main], (task: Main) => task.getProjectName.set(projectName))
     Tasks.configureEach(project, classOf[Test], (task: Test) => task.getProjectName.set(projectName))
 
