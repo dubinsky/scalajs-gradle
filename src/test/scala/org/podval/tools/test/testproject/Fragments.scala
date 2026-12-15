@@ -28,7 +28,7 @@ object Fragments:
   
   def applyScalaJsPlugin: String =
     s"""plugins {
-       |  id 'org.podval.tools.scalajs' version '0.0.0'
+       |  id 'org.podval.tools.scala' version '0.0.0'
        |}
        |""".stripMargin
        
