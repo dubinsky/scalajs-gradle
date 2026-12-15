@@ -18,20 +18,21 @@ final class ScalaJSLink(
   val jsDirectory: File,
   reportBinFile: File,
   reportTextFile: File,
-  moduleKind: ModuleKind,
-  val useWebAssembly: Boolean,
-  useJSPI: Boolean,
+  settings: LinkerSettings,
   runtimeClasspath: Seq[File],
-  optimization: Optimization,
-  moduleSplitStyle: ModuleSplitStyle,
-  esVersion: ESVersion,
-  smallModulesFor: List[String],
   moduleInitializers: Option[Seq[ModuleInitializer]],
   isTest: Boolean,
   prettyPrint: Boolean,
-  minify: Boolean,
   output: Output
 ) extends ScalaJSBuild(output) with Link[ScalaJSBackend.type]:
+  def useWebAssembly: Boolean = settings.useWebAssembly
+  private def moduleKind: ModuleKind = settings.moduleKind
+  private def useJSPI: Boolean = settings.useJSPI
+  private def optimization: Optimization = settings.optimization
+  private def moduleSplitStyle: ModuleSplitStyle = settings.moduleSplitStyle
+  private def esVersion: ESVersion = settings.esVersion
+  private def smallModulesFor: List[String] = settings.smallModulesFor
+  private def minify: Boolean = settings.minify
   def module(jsEnvKind: JSEnvKind): (Report.Module, Path, Input) =
     if jsEnvKind == JSEnvKind.JSDOMNodeJS && moduleKind != ModuleKind.NoModule then
       abort(s"`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`")
@@ -67,19 +68,6 @@ final class ScalaJSLink(
     case ModuleKind.CommonJSModule => ModuleKindSJS.CommonJSModule
 
   override def link(): Unit =
-    if moduleKind == ModuleKind.NoModule && moduleSplitStyle != ModuleSplitStyle.FewestModules then
-      abort(s"`moduleKind = 'NoModule'` requires `moduleSplitStyle = 'FewestModules'`")
-
-    if useWebAssembly then
-      if moduleSplitStyle != ModuleSplitStyle.FewestModules then
-        abort(s"`useWebAssembly = true` requires `moduleSplitStyle = 'FewestModules'`; see https://www.scala-js.org/doc/project/webassembly.html")
-
-      if moduleKind != ModuleKind.ESModule then
-        abort(s"`useWebAssembly = true` requires `moduleKind = 'ESModule'`; see https://www.scala-js.org/doc/project/webassembly.html")
-
-      if esVersion.year < 2022 then
-        abort(s"`useWebAssembly = true` requires `esVersion` of at least '2022'; see https://www.scala-js.org/doc/project/webassembly.html")
-
     // TODO method withClosureCompiler in class ConfigExt is deprecated since 1.21.0:
     //  Support for the Google Closure Compiler is deprecated.
     //  It is off by default, and will eventually be removed.

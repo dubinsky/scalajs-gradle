@@ -20,7 +20,7 @@ final class ScalaJSRun(
   output: Output
 ) extends ScalaJSBuild(output) with Run[ScalaJSBackend.type]:
   override def run(runner: Runner): Unit =
-    val (_: Report.Module, modulePath: Path, input: Input) = link.module(jsEnvKind)
+    val (_: Report.Module, modulePath: Path, input: Input) = linkedModule
 
     runner.run(modulePath.toString, log = true):
       /* #4560 Explicitly redirect out/err to System.out/System.err, instead
@@ -41,7 +41,7 @@ final class ScalaJSRun(
       jsRun.close()
 
   override def testEnvironment(isScala3: Boolean): TestEnvironment[ScalaJSBackend.type] =
-    val (_: Report.Module, modulePath: Path, input: Input) = link.module(jsEnvKind)
+    val (_: Report.Module, modulePath: Path, input: Input) = linkedModule
 
     NonJvmTestEnvironment[ScalaJSBackend.type, TestAdapter](
       backend = ScalaJSBackend,
@@ -58,16 +58,21 @@ final class ScalaJSRun(
       isScala3 = isScala3
     )
 
-  private def jsEnv: JSEnv =
+  private lazy val linkedModule: (Report.Module, Path, Input) = link.module(jsEnvKind)
+
+  private def nodeLaunch: (String, Map[String, String], List[String]) =
     val executable: String = nodeProject.node.node.getAbsolutePath
     val env: Map[String, String] = nodeProject.nodeEnv.toMap
-
     // see https://www.scala-js.org/doc/project/webassembly.html
-    def args: List[String] = if !link.useWebAssembly then List.empty else List(
+    val args: List[String] = if !link.useWebAssembly then List.empty else List(
       "--experimental-wasm-exnref",           // always required
       "--experimental-wasm-jspi",             // for JSPI, used by async/await
       "--experimental-wasm-imported-strings", // for JS string builtins
     )
+    (executable, env, args)
+
+  private def jsEnv: JSEnv =
+    val (executable, env, args) = nodeLaunch
 
     jsEnvKind match
       case JSEnvKind.NodeJS =>
