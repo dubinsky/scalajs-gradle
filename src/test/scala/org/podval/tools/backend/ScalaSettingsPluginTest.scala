@@ -44,6 +44,7 @@ class ScalaSettingsPluginTest extends AnyFlatSpec, Matchers:
     // The settings plugin and the project plugin are the same jar. Once the settings plugin is applied,
     // the project plugin is already on the classpath with no recorded version, so a versioned request
     // is rejected. A Portal request of the same version for both ids does not hit that case.
+    // This fixture applies the legacy id. The other fixtures use org.podval.tools.scala.
     if applyProjectPlugin then writer.writeBuild(Seq(
       """plugins {
         |  id 'org.podval.tools.scalajs'

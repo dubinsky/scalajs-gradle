@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Documentation and messages use plugin id `org.podval.tools.scala`.
+  `org.podval.tools.scalajs` remains available.
 - chore: dependency updates
 
 ## [2.5.0] - 2026-12-14

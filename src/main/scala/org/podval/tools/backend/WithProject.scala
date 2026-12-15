@@ -18,7 +18,7 @@ abstract class WithProject(val project: Project):
     project.getLogger.info(pluginMessage(message), null, null, null)
   
   private def pluginMessage(message: String): String =
-    s"Plugin 'org.podval.tools.scalajs' in $project: $message.\nDocumentation: https://github.com/dubinsky/scalajs-gradle"
+    s"Plugin 'org.podval.tools.scala' in $project: $message.\nDocumentation: https://github.com/dubinsky/scalajs-gradle"
 
   final def srcDirectory: File = File(Projects.projectDir(project), "src")
 

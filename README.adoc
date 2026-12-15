@@ -96,7 +96,7 @@ https://github.com/dubinsky/cross-compile-example[cross-compile-example].
 == Quick start
 
 Three builds cover the usual cases.
-Plugin id is `org.podval.tools.scalajs`.
+Plugin id is `org.podval.tools.scala`.
 Previously, id `org.podval.tools.scalajs` was used; it is still available.
 
 === JVM tests
@@ -193,7 +193,7 @@ For a submodule rather than the root, `include 'core'` before `includeBackendPro
 == Configuration
 
 === Plugin Id
-Plugin is https://plugins.gradle.org/plugin/org.podval.tools.scalajs[published] on the
+Plugin is https://plugins.gradle.org/plugin/org.podval.tools.scala[published] on the
 https://plugins.gradle.org/[Gradle Plugin Portal].
 Publish it with `./gradlew publishPlugins`.
 To apply it to a Gradle project:
@@ -205,12 +205,8 @@ plugins {
 }
 ----
 
-(Plugin id `org.podval.tools.scala` can also be used.)
-
 Plugin will automatically apply the `Scala` plugin to the project, so there is no need to manually list `id 'scala'` in
 the `plugins` block - but there is no harm in it either.
-
-The same project plugin is also published as `org.podval.tools.scala`.
 
 A settings plugin, `org.podval.tools.scala.settings`, selects the default backend and can include backend projects.
 Apply it in `settings.gradle`.

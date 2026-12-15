@@ -775,7 +775,7 @@ I want to thank:
 - https://github.com/sjrd[sjrd] for the helpful text
   https://www.scala-lang.org/2020/11/03/scalajs-for-scala-3.html[Implementing Scala.JS Support for Scala 3]
 - https://github.com/ov7a[ov7a] for changing the plugin metadata on the
-  https://plugins.gradle.org/plugin/org.podval.tools.scalajs[Gradle Plugin Portal] for me
+  https://plugins.gradle.org/plugin/org.podval.tools.scala[Gradle Plugin Portal] for me
 - https://github.com/kciesielski[kciesielski] for mentioning the plugin in
   https://scalatimes.com/6b3a054f55[Scala Times]
 - https://github.com/zstone1[zstone1] for the encouragement and for
