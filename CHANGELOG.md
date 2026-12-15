@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 - Documentation and messages use plugin id `org.podval.tools.scala`.
   `org.podval.tools.scalajs` remains available.
+- Scala library jars whose version contains a hyphen, such as `3.8.0-RC1`, are recognized on the classpath.
 - `useArtifactSuffix` is inherited from the mixed project when the backend extension is created. The internal flag `org.podval.tools.useArtifactSuffix.inherited` is no longer set.
 - A task the build registers with one of this plugin's task classes keeps the group and description the build set.
 - A missing Scala plugin extension is reported as a plugin error.
