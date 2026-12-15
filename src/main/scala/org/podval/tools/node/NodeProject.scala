@@ -17,7 +17,11 @@ final class NodeProject(
   override def toString: String = s"Node project in $root with $node"
   private def nodeModules: File = File(root, "node_modules")
   private def nodePathEnvironmentVariable: (String, String) = "NODE_PATH" -> nodeModules.getAbsolutePath
-  private def pathEnvironmentVariable: (String, String) = "PATH" -> s"${node.bin.getAbsolutePath}:${System.getenv("PATH")}"
+  private def pathEnvironmentVariable: (String, String) =
+    val prefix: String = node.bin.getAbsolutePath
+    val current: String = System.getenv("PATH")
+    val value: String = if current == null then prefix else s"$prefix${File.pathSeparator}$current"
+    "PATH" -> value
   def nodeEnv: Seq[(String, String)] = Seq(nodePathEnvironmentVariable)
 
   def setUp(installModules: List[String]): Unit =

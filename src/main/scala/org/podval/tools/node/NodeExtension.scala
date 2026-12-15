@@ -3,7 +3,6 @@ package org.podval.tools.node
 import org.gradle.api.Project
 import org.gradle.api.provider.{ListProperty, Property}
 import org.gradle.api.tasks.TaskProvider
-import org.podval.tools.build.Version
 import org.podval.tools.util.{Extensions, Projects, Tasks}
 import scala.jdk.CollectionConverters.SeqHasAsJava
 import java.io.File
@@ -17,7 +16,6 @@ object NodeExtension:
 // Note: Gradle extensions must be abstract.
 abstract class NodeExtension @Inject(project: Project):
   def getVersion: Property[String]
-  private def version: Option[Version] = Version(getVersion)
 
   def getModules: ListProperty[String]
   getModules.convention(List.empty.asJava)
@@ -30,8 +28,14 @@ abstract class NodeExtension @Inject(project: Project):
     Tasks.buildGroup
   )
 
+  private val gradleUserHomeDir: File = Projects.gradleUserHomeDir(project)
+  private val nodeProjectRoot: File = NodeExtension.nodeProjectRoot(project)
+
   project.getTasks.withType(classOf[NodeProjectTask]).configureEach: (task: NodeProjectTask) =>
     if task.getName != setup.getName then task.dependsOn(setup)
+    task.getGradleUserHomeDir.convention(gradleUserHomeDir)
+    task.getVersion.convention(getVersion)
+    task.getNodeProjectRoot.convention(nodeProjectRoot)
 
   // Add the utility tasks.
   private def register[T <: NodeTask](
@@ -47,7 +51,6 @@ abstract class NodeExtension @Inject(project: Project):
   register("node", classOf[NodeTask.NodeRunTask])
   register("npm" , classOf[NodeTask.NpmRunTask ])
 
-  // Copy the extension values onto the tasks. Installation runs in nodeSetup.
-  project.afterEvaluate: (project: Project) =>
-    NodeProjectTask.configureTasks(project, version, NodeExtension.nodeProjectRoot(project))
-    setup.configure(_.getModules.set(getModules))
+  // The extension properties are the convention. A value set on the task wins.
+  // Version is parsed when nodeSetup, run, or test executes.
+  setup.configure((task: NodeSetupTask) => task.getModules.convention(getModules))

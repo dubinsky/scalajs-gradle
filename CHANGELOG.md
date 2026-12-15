@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 - Documentation and messages use plugin id `org.podval.tools.scala`.
   `org.podval.tools.scalajs` remains available.
+- `npm` prepends the Node `bin` directory to `PATH` with the platform path separator.
+- A `version` set on a Node task is kept. The `node` extension supplies the value when the task does not set one.
 - Scala library jars whose version contains a hyphen, such as `3.8.0-RC1`, are recognized on the classpath.
 - `useArtifactSuffix` is inherited from the mixed project when the backend extension is created. The internal flag `org.podval.tools.useArtifactSuffix.inherited` is no longer set.
 - A task the build registers with one of this plugin's task classes keeps the group and description the build set.
