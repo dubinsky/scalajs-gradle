@@ -17,24 +17,18 @@ object UseArtifactSuffix:
       BackendExtension.extensionName,
       classOf[UseArtifactSuffix]
     )
-    configure(extension.getUseArtifactSuffix)
+    prepare(project, extension.getUseArtifactSuffix)
     extension
-
-  def configure(property: Property[Boolean]): Unit =
-    property.convention(true)
-    property.finalizeValueOnRead()
 
   // convention() replaces the default and leaves an explicit value in place,
   // so a backend project's own assignment wins over the mixed project.
-  // The jar step calls this, then reads the property (finalizeValueOnRead).
-  // The publication step calls it again. A second convention() throws once the value is final,
-  // so the extra key makes that call a no-op. Do not .get the parent here.
-  def inherit(project: Project, own: Property[Boolean]): Unit =
-    val key: String = "org.podval.tools.useArtifactSuffix.inherited"
-    val extra = project.getExtensions.getExtraProperties
-    if extra.has(key) then ()
-    else
-      Projects.parent(project).foreach: parent =>
-        Extensions.findByType(parent, classOf[UseArtifactSuffix]).foreach: parentExtension =>
-          own.convention(parentExtension.getUseArtifactSuffix)
-      extra.set(key, java.lang.Boolean.TRUE)
+  // The parent property is a provider. Do not .get it here: the parent's build
+  // script and afterEvaluate still have to run. finalizeValueOnRead locks the
+  // child when the jar listener reads it. The publication listener reads that
+  // finalized value.
+  def prepare(project: Project, property: Property[Boolean]): Unit =
+    property.convention(true)
+    Projects.parent(project).foreach: parent =>
+      Extensions.findByType(parent, classOf[UseArtifactSuffix]).foreach: parentExtension =>
+        property.convention(parentExtension.getUseArtifactSuffix)
+    property.finalizeValueOnRead()
