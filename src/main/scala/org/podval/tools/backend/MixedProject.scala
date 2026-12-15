@@ -18,19 +18,18 @@ object MixedProject:
     project: Project,
     jvmPluginServices: JvmPluginServices
   ): Option[MixedProject] =
-    val (
-      withBackend   : Set[(String, Option[Backend])],
-      withoutBackend: Set[(String, Option[Backend])]
-    ) = Projects
+    val (backends: Set[Backend], sharedSourceRoots: Set[String]) = Projects
       .subProjects(project)
       .map(sourceRoot => sourceRoot -> backendBySourceRoot(sourceRoot))
-      .partition(_._2.isDefined)
+      .partitionMap:
+        case (_, Some(backend)) => Left(backend)
+        case (sourceRoot, None) => Right(sourceRoot)
 
-    Option.when(withBackend.nonEmpty)(new MixedProject(
+    Option.when(backends.nonEmpty)(new MixedProject(
       project,
       jvmPluginServices,
-      backends = withBackend.map(_._2.get),
-      sharedSourceRoots = withoutBackend.map(_._1)
+      backends = backends,
+      sharedSourceRoots = sharedSourceRoots
     ))
 
 final class MixedProject private(

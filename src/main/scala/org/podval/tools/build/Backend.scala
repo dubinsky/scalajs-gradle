@@ -10,7 +10,7 @@ object Backend:
 
   val property: String = "org.podval.tools.backend"
 
-  def all: Set[Backend] = Set(
+  lazy val all: Set[Backend] = Set(
     org.podval.tools.jvm.JvmBackend,
     org.podval.tools.scalajs.ScalaJSBackend,
     org.podval.tools.scalanative.ScalaNativeBackend

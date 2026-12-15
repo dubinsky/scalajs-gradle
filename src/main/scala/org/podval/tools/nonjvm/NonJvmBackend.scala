@@ -3,8 +3,7 @@ package org.podval.tools.nonjvm
 import org.gradle.api.{Action, Project, Task}
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.gradle.api.tasks.TaskProvider
-import org.podval.tools.build.{Backend, DependencyRequirement, ScalaBinaryVersion, ScalaDependency,
-  ScalaLibrary, Version}
+import org.podval.tools.build.{Backend, DependencyRequirement, ScalaDependency, ScalaLibrary, Version}
 import org.podval.tools.util.{Classpath, Configurations, Tasks}
 import scala.jdk.CollectionConverters.IterableHasAsScala
 
@@ -170,9 +169,7 @@ abstract class NonJvmBackend(
     projectScalaLibrary: ScalaLibrary,
     pluginScalaLibrary: ScalaLibrary
   ): Seq[DependencyRequirement.Many] =
-    val isProjectScala3: Boolean = projectScalaLibrary.scalaVersion.binaryVersion match
-      case _: ScalaBinaryVersion.Scala3 => true
-      case _ => false
+    val isProjectScala3: Boolean = projectScalaLibrary.scalaVersion.binaryVersion.isScala3
 
     val backendVersion: Version = NonJvmBackend.this.backendVersion(project, projectScalaLibrary)
     
