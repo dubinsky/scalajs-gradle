@@ -31,7 +31,7 @@
 :version-framework-scalatest: 3.2.20
 :version-framework-specs2: 5.11.0
 :version-framework-utest: 0.9.5
-:version-framework-weaver-test: 0.13.1
+:version-framework-weaver-test: 0.13.2
 :version-framework-ziotest: 2.1.28
 // INCLUDED ATTRIBUTES
 
