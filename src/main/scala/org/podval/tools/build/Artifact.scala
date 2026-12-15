@@ -6,6 +6,7 @@ import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.podval.tools.util.Extensions
 import org.podval.tools.util.Strings.{prefix, split}
+import scala.util.matching.Regex
 import scala.collection.mutable.ListBuffer
 import java.io.File
 
@@ -23,19 +24,27 @@ final class Artifact(
   def fileName: String =
     nameToString +
     "-" +
-    version.get +
+    versionString +
     prefix("-", classifier) +
     "." +
     extension.getOrElse("jar")
 
   def dependencyNotation: String =
-    group.get +
+    groupString +
     ":" +
     nameToString +
     ":" +
-    version.get +
+    versionString +
     prefix(":", classifier) +
     prefix("@", extension)
+
+  private def versionString: String = version.getOrElse(
+    throw IllegalArgumentException(s"No version for artifact '$name'.")
+  )
+
+  private def groupString: String = group.getOrElse(
+    throw IllegalArgumentException(s"No group for artifact '$name'.")
+  )
 
   private def nameToString: String =
     name +
@@ -43,6 +52,13 @@ final class Artifact(
     prefix("_", scalaVersion)
 
 object Artifact:
+  // Name, then a hyphen, then a dotted version. A hyphenated prerelease
+  // (3.8.0-RC1, 2.13.0-M3, 3.8.0-SNAPSHOT) stays part of the version.
+  // The last dot is the extension. A name that does not match, such as
+  // scala-library-2.13.18-sources.jar, still splits on the last hyphen.
+  private val VersionedFileName: Regex =
+    """^(.*)-(\d+(?:\.\d+)+(?:-(?:RC|M|SNAPSHOT)[0-9A-Za-z.]*)?)\.([^.]+)$""".r
+
   def suffix(
     backend: Backend,
     scalaLibrary: ScalaLibrary
@@ -93,8 +109,12 @@ object Artifact:
     )
 
   def fromFile(file: File): Artifact =
-    val (nameAndVersion: String, extension: Option[String]) = split(file.getName, '.')
-    val (name: String, version: Option[String]) = split(nameAndVersion, '-')
+    val (name: String, version: Option[String], extension: Option[String]) = file.getName match
+      case VersionedFileName(name, version, extension) => (name, Some(version), Some(extension))
+      case _ =>
+        val (nameAndVersion: String, extension: Option[String]) = split(file.getName, '.')
+        val (name: String, version: Option[String]) = split(nameAndVersion, '-')
+        (name, version, extension)
     from(
       group = None,
       nameString = name,

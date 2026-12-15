@@ -22,6 +22,22 @@ import java.net.URL
 object SbtTestFramework:
   class Options extends JUnitOptions
 
+  // A path segment names the artifact when it is the artifact, or the artifact
+  // plus '_' and a Scala or backend suffix, or the artifact plus '-' and a version.
+  def matchesArtifact(path: String, artifact: String): Boolean =
+    path.split("[/\\\\!]").exists(segment => namesArtifact(stripJar(segment), artifact))
+
+  private def stripJar(segment: String): String =
+    if segment.endsWith(".jar") then segment.dropRight(4) else segment
+
+  private def namesArtifact(base: String, artifact: String): Boolean =
+    if base == artifact then true
+    else if base.startsWith(artifact + "_") then true
+    else if base.startsWith(artifact + "-") then
+      val rest: String = base.substring(artifact.length + 1)
+      rest.headOption.exists(_.isDigit)
+    else false
+
 class SbtTestFramework(
   defaultTestFilter: DefaultTestFilter,
   options: SbtTestFramework.Options,
@@ -93,7 +109,7 @@ class SbtTestFramework(
     val classpath = Classpath.get
     jars
       .map(jar => classpath
-        .find(_.getPath.contains(jar))
+        .find(url => SbtTestFramework.matchesArtifact(url.getPath, jar))
         .getOrElse(throw GradleException(s"Did not find artifact $jar on the classpath"))
       ) ++
     modules
