@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 - Documentation and messages use plugin id `org.podval.tools.scala`.
   `org.podval.tools.scalajs` remains available.
+- A missing Scala plugin extension is reported as a plugin error.
 - chore: dependency updates
 
 ## [2.5.0] - 2026-12-14

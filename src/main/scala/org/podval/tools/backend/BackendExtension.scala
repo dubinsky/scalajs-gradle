@@ -3,7 +3,7 @@ package org.podval.tools.backend
 import groovy.lang.Closure
 import org.gradle.api.Project
 import org.gradle.api.provider.Property
-import org.podval.tools.build.{Artifact, Backend, DependencyVersion, ScalaBinaryVersion, ScalaDependency, ScalaLibrary,
+import org.podval.tools.build.{Artifact, Backend, DependencyVersion, ScalaDependency, ScalaLibrary,
   TestFramework, Version}
 import org.podval.tools.jvm.JvmBackend
 import org.podval.tools.nonjvm.NonJvmBackend
@@ -35,9 +35,7 @@ abstract class BackendExtension @Inject(
   final def getBackendVersion: String = nonJvmBackend.backendVersion(project, getScalaLibrary).toString
   final def getNonJvmJUnit4present: Boolean = nonJvmBackend.junit4present(project)
   
-  final def isScala3: Boolean = getScalaLibrary.scalaVersion.binaryVersion match
-    case _: ScalaBinaryVersion.Scala3 => true
-    case _ => false
+  final def isScala3: Boolean = getScalaLibrary.scalaVersion.binaryVersion.isScala3
 
   // Groovy exposes these as jvm, js, and native. Kotlin keeps the is prefix.
   final def isJvm: Boolean = getBackend eq JvmBackend

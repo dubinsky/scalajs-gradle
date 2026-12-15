@@ -33,6 +33,5 @@ object Named:
     private def discover: Boolean = key
       .flatMap(key => Option(System.getenv.get(key)))
       .filterNot(_.isEmpty())
-      //.exists(_.toBoolean)
       .map(_.toBoolean)
       .getOrElse(default)

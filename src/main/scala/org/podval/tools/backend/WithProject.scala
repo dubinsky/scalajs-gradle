@@ -29,7 +29,7 @@ abstract class WithProject(val project: Project):
     ))
 
   final def setScalaVersion(version: ScalaVersion): Unit = findScalaExtension
-    .get
+    .getOrElse(error("Scala plugin extension is missing"))
     .getScalaVersion
     .set(version.toString)
 
