@@ -57,23 +57,18 @@ final class SingleBackendProject(
     )
 
   private def configureJarArtifacts(): Unit =
-    val extension: BackendExtension = BackendExtension.get(project)
-    UseArtifactSuffix.inherit(project, extension.getUseArtifactSuffix)
-    val suffix: String = backend.jarArtifactSuffix(
-      extension.getScalaLibrary,
-      useArtifactSuffix = extension.getUseArtifactSuffix.get
-    )
-    backend.configureJarArtifacts(project, suffix)
+    backend.configureJarArtifacts(project, artifactSuffix())
 
   private def configurePublishedCoordinates(): Unit =
+    // The jar listener already finalized useArtifactSuffix. Do not configure jars here.
+    backend.configurePublishedCoordinates(project, artifactSuffix())
+
+  private def artifactSuffix(): String =
     val extension: BackendExtension = BackendExtension.get(project)
-    // inherit is a no-op if the jar step already ran. Do not configure jars here.
-    UseArtifactSuffix.inherit(project, extension.getUseArtifactSuffix)
-    val suffix: String = backend.jarArtifactSuffix(
+    backend.jarArtifactSuffix(
       extension.getScalaLibrary,
       useArtifactSuffix = extension.getUseArtifactSuffix.get
     )
-    backend.configurePublishedCoordinates(project, suffix)
 
   private def addSharedSources(shared: Project): Unit =
     def add(): Unit = addSources: (sourceSetGetter, _, directorySetGetter) =>
