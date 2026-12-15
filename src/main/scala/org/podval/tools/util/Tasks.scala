@@ -55,15 +55,10 @@ object Tasks:
     dependsOn: Option[TaskProvider[?]] = None,
     replace: Boolean = false
   ): TaskProvider[T] =
-    configureEach[T](
-      project, 
-      taskClass,
-      (task: T) =>
-        task.setDescription(description)
-        task.setGroup(group)
-    )
-
-    val action: Action[T] = (task: T) => dependsOn.foreach(task.dependsOn(_))
+    val action: Action[T] = (task: T) =>
+      task.setDescription(description)
+      task.setGroup(group)
+      dependsOn.foreach(task.dependsOn(_))
 
     if !replace then
       project.getTasks.register(taskName, taskClass, action)
