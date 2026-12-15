@@ -1,7 +1,5 @@
 package org.podval.tools.build
 
-import org.gradle.StartParameter
-import org.gradle.api.internal.project.ProjectInternal
 import org.gradle.api.logging.LogLevel
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Internal
@@ -23,11 +21,7 @@ object OutputTask:
     project: Project,
     isRunningInIntelliJ: Boolean
   ): Unit =
-    val logLevel: LogLevel = project
-      .asInstanceOf[ProjectInternal]
-      .getServices
-      .get(classOf[StartParameter])
-      .getLogLevel
+    val logLevel: LogLevel = project.getGradle.getStartParameter.getLogLevel
     
     Tasks.configureEach(
       project,

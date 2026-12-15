@@ -16,6 +16,14 @@ object Backend:
     org.podval.tools.scalanative.ScalaNativeBackend
   )
 
+  // Case-insensitive match on the backend name or its source root.
+  def parse(backendName: String): Option[Backend] =
+    val normalized: String = backendName.toLowerCase
+    all.find(backend =>
+      normalized == backend.name.toLowerCase ||
+      normalized == backend.sourceRoot.toLowerCase
+    )
+
 abstract class Backend(
   val name: String,
   val sourceRoot: String,
