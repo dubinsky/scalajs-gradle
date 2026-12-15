@@ -38,17 +38,19 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
     jsDirectory = getJSDirectory,
     reportBinFile = getReportBinFile,
     reportTextFile = getReportTextFile,
-    moduleKind = ModuleKind(getModuleKind),
-    useWebAssembly = UseWebAssembly(getUseWebAssembly),
-    useJSPI = UseJSPI(getUseJSPI),
-    esVersion = ESVersion(getEsVersion),
-    optimization = Optimization(getOptimization),
-    moduleSplitStyle = ModuleSplitStyle(getModuleSplitStyle),
-    smallModulesFor = getSmallModulesFor.get.asScala.toList,
+    settings = LinkerSettings(
+      moduleKind = ModuleKind(getModuleKind),
+      useWebAssembly = UseWebAssembly(getUseWebAssembly),
+      useJSPI = UseJSPI(getUseJSPI),
+      optimization = Optimization(getOptimization),
+      moduleSplitStyle = ModuleSplitStyle(getModuleSplitStyle),
+      esVersion = ESVersion(getEsVersion),
+      smallModulesFor = getSmallModulesFor.get.asScala.toList,
+      minify = Minify(getMinify)
+    ),
     moduleInitializers = moduleInitializers,
     isTest = isTest,
     prettyPrint = getPrettyPrint.getOrElse(false),
-    minify = Minify(getMinify),
     runtimeClasspath = runtimeClasspath,
     output = output
   )
