@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `node.devModules` lists npm packages installed with `npm install --save-dev --include=dev`.
+  `node.modules` stays the production list.
+  A module string can include a version, such as `jsdom@26.1.0`.
+  The setup stamp includes both lists.
+  An empty `devModules` list leaves an existing stamp unchanged.
 - `nodeSetup` skips `npm install` when `build/node/setup.stamp` matches the resolved Node.js version, the module
   list, and `package.json`, and `node_modules` is present.
   The task still resolves Node.js.

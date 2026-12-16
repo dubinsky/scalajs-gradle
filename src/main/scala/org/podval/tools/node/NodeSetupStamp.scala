@@ -6,10 +6,12 @@ object NodeSetupStamp:
   def lines(
     nodeVersion: String,
     modules: List[String],
+    devModules: List[String],
     packageJsonSha256: String
   ): Seq[String] =
     Seq(s"node $nodeVersion") ++
       modules.sorted.map(module => s"module $module") ++
+      devModules.sorted.map(module => s"devModule $module") ++
       Seq(s"packageJson $packageJsonSha256")
 
   def sha256(bytes: Array[Byte]): String =

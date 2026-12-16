@@ -20,6 +20,9 @@ abstract class NodeExtension @Inject(project: Project):
   def getModules: ListProperty[String]
   getModules.convention(List.empty.asJava)
 
+  def getDevModules: ListProperty[String]
+  getDevModules.convention(List.empty.asJava)
+
   private val setup: TaskProvider[NodeSetupTask] = Tasks.register(
     project,
     classOf[NodeSetupTask],
@@ -53,4 +56,6 @@ abstract class NodeExtension @Inject(project: Project):
 
   // The extension properties are the convention. A value set on the task wins.
   // Version is parsed when nodeSetup, run, or test executes.
-  setup.configure((task: NodeSetupTask) => task.getModules.convention(getModules))
+  setup.configure: (task: NodeSetupTask) =>
+    task.getModules.convention(getModules)
+    task.getDevModules.convention(getDevModules)

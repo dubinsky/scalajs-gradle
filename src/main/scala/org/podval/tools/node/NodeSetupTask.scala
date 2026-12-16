@@ -14,6 +14,8 @@ import scala.jdk.CollectionConverters.ListHasAsScala
 abstract class NodeSetupTask extends DefaultTask with NodeProjectTask:
   @Input def getModules: ListProperty[String]
 
+  @Input def getDevModules: ListProperty[String]
+
   @TaskAction def install(): Unit = NodeInstaller
     .getInstalledOrInstall(
       version = Version(getVersion),
@@ -26,5 +28,6 @@ abstract class NodeSetupTask extends DefaultTask with NodeProjectTask:
     )
     .setUp(
       installModules = getModules.get.asScala.toList,
+      devModules = getDevModules.get.asScala.toList,
       stampFile = Files.file(Projects.buildDirectoryFile(getProject), "node", "setup.stamp")
     )
