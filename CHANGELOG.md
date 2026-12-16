@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Kotlin passes a lambda to `scalaDependency` and `pluginDependency`.
+  The lambda returns the `ScalaDependency`, as the Groovy closure does.
 - Documentation and messages use plugin id `org.podval.tools.scala`.
   `org.podval.tools.scalajs` remains available.
 - `npm` prepends the Node `bin` directory to `PATH` with the platform path separator.
