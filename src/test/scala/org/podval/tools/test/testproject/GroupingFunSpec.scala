@@ -164,8 +164,6 @@ abstract class GroupingFunSpec extends AnyFunSpec:
     writer.writeBuild(
       Seq(
         Fragments.applyScalaJsPlugin,
-        Fragments.continueOnFailure,
-        Fragments.noJava,
         Fragments.scalaJavaVersion,
         Fragments.scalaVersion(scalaVersion),
         Fragments.dependencies(
@@ -183,7 +181,13 @@ abstract class GroupingFunSpec extends AnyFunSpec:
     backend: Backend
   ): Unit =
     def createProject: TestProject =
-      val project: TestProject = TestProject(projectName, daemonJvmArguments)
+      val project: TestProject = TestProject(
+        projectName,
+        daemonJvmArguments,
+        // continueOnFailure and excludedTaskNames are not configuration-cache inputs.
+        // --continue runs every backend's tests. -x compileJava skips the Java compile this project does not use.
+        Seq("--continue", "-x", "compileJava")
+      )
       writeProject(
         project,
         scalaVersion,
@@ -218,7 +222,13 @@ abstract class GroupingFunSpec extends AnyFunSpec:
     backends: Set[Backend]
   ): Unit =
     def createProject: TestProject =
-      val project: TestProject = TestProject(projectName, daemonJvmArguments)
+      val project: TestProject = TestProject(
+        projectName,
+        daemonJvmArguments,
+        // continueOnFailure and excludedTaskNames are not configuration-cache inputs.
+        // --continue runs every backend's tests. -x compileJava skips the Java compile this project does not use.
+        Seq("--continue", "-x", "compileJava")
+      )
       writeProject(
         project,
         scalaVersion,

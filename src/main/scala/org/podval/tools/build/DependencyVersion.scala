@@ -25,6 +25,8 @@ final class DependencyVersion(
     extension = dependency.extension
   )
 
+  // Callers run during configuration. The configuration cache rejects Project at execution.
+  // The Node repository is added for this resolution and removed before the method returns.
   def resolve[R](
     project: Project,
     transitive: Boolean,

@@ -33,34 +33,13 @@ final class ScalaJSLink(
   private def esVersion: ESVersion = settings.esVersion
   private def smallModulesFor: List[String] = settings.smallModulesFor
   private def minify: Boolean = settings.minify
-  def module(jsEnvKind: JSEnvKind): (Report.Module, Path, Input) =
-    if jsEnvKind == JSEnvKind.JSDOMNodeJS && moduleKind != ModuleKind.NoModule then
-      abort(s"`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`")
-
-    val module: Report.Module = Report
-      .deserialize(Files.readBytes(reportBinFile))
-      .get
-      .publicModules
-      .find(_.moduleID == "main")
-      .getOrElse(abort(s"Linking report does not have a module named 'main'. See $reportBinFile."))
-
-    given CanEqual[ModuleKindSJS, ModuleKindSJS] = CanEqual.derived
-    require(
-      moduleKindSJS == module.moduleKind,
-      s"moduleKind discrepancy: $moduleKind != ${module.moduleKind}"
-    )
-
-    val path: Path = Files.file(
-      directory = jsDirectory,
-      segments = module.moduleFileName
-    ).toPath
-
-    val path2input: Path => Input = moduleKind match
-      case ModuleKind.NoModule       => Input.Script
-      case ModuleKind.ESModule       => Input.ESModule
-      case ModuleKind.CommonJSModule => Input.CommonJSModule
-
-    (module, path, path2input(path))
+  def module(jsEnvKind: JSEnvKind): (Report.Module, Path, Input) = ScalaJSLink.module(
+    jsEnvKind = jsEnvKind,
+    moduleKind = moduleKind,
+    reportBinFile = reportBinFile,
+    jsDirectory = jsDirectory,
+    abort = abort
+  )
 
   private def moduleKindSJS: ModuleKindSJS = moduleKind match
     case ModuleKind.NoModule => ModuleKindSJS.NoModule
@@ -148,6 +127,46 @@ final class ScalaJSLink(
         abort(s"ScalaJS link error: ${e.getMessage}")
 
 object ScalaJSLink:
+  def module(
+    jsEnvKind: JSEnvKind,
+    moduleKind: ModuleKind,
+    reportBinFile: File,
+    jsDirectory: File,
+    abort: String => Nothing
+  ): (Report.Module, Path, Input) =
+    if jsEnvKind == JSEnvKind.JSDOMNodeJS && moduleKind != ModuleKind.NoModule then
+      abort(s"`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`")
+
+    val module: Report.Module = Report
+      .deserialize(Files.readBytes(reportBinFile))
+      .get
+      .publicModules
+      .find(_.moduleID == "main")
+      .getOrElse(abort(s"Linking report does not have a module named 'main'. See $reportBinFile."))
+
+    given CanEqual[ModuleKindSJS, ModuleKindSJS] = CanEqual.derived
+    val moduleKindSJS: ModuleKindSJS = moduleKind match
+      case ModuleKind.NoModule => ModuleKindSJS.NoModule
+      case ModuleKind.ESModule => ModuleKindSJS.ESModule
+      case ModuleKind.CommonJSModule => ModuleKindSJS.CommonJSModule
+
+    require(
+      moduleKindSJS == module.moduleKind,
+      s"moduleKind discrepancy: $moduleKind != ${module.moduleKind}"
+    )
+
+    val path: Path = Files.file(
+      directory = jsDirectory,
+      segments = module.moduleFileName
+    ).toPath
+
+    val path2input: Path => Input = moduleKind match
+      case ModuleKind.NoModule       => Input.Script
+      case ModuleKind.ESModule       => Input.ESModule
+      case ModuleKind.CommonJSModule => Input.CommonJSModule
+
+    (module, path, path2input(path))
+
   private def toSJS(moduleInitializer: ModuleInitializer): ModuleInitializerSJS =
     val clazz: String = moduleInitializer.className
     val method: String = moduleInitializer.mainMethodName.getOrElse("main")

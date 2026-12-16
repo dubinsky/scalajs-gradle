@@ -2,8 +2,10 @@ package org.podval.tools.scalanative
 
 import org.podval.tools.build.Output
 import org.podval.tools.nonjvm.Link
+import org.podval.tools.util.Files
 import scala.scalanative.build.{Build, BuildTarget, Config, Discover, NativeConfig, GC as GCN, LTO as LTON, Mode as ModeN}
 import scala.scalanative.util.Scope
+import java.io.File
 import java.nio.file.Path
 
 final class ScalaNativeLink(
@@ -21,6 +23,7 @@ final class ScalaNativeLink(
   isTest: Boolean,
   classpath: Seq[Path],
   sourcesClasspath: Seq[Path],
+  binaryPathFile: File,
   output: Output
 ) extends ScalaNativeBuild(output) with Link[ScalaNativeBackend.type]:
   private val config: Config =
@@ -65,6 +68,9 @@ final class ScalaNativeLink(
         .withLogger(backendLogger)
       )(using Scope.forever)
     )
+    // The run task reads this path. It does not call artifactPath during configuration:
+    // that loads the native toolchain before its classpath is installed.
+    Files.write(binaryPathFile, artifactPath.toString)
 
 object ScalaNativeLink:
   private def toNative(lto: LTO): LTON = lto match

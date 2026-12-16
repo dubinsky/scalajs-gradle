@@ -1,7 +1,6 @@
 package org.podval.tools.util
 
-import org.gradle.api.Project
-import org.gradle.api.file.FileTree
+import org.gradle.api.file.{ArchiveOperations, CopySpec, FileSystemOperations, FileTree}
 import org.slf4j.{Logger, LoggerFactory}
 import scala.io.Source
 import java.io.{BufferedWriter, File, FileWriter}
@@ -65,11 +64,17 @@ object Files:
   )
 
   def unpack(
-    project: Project,
+    archiveOperations: ArchiveOperations,
+    fileSystemOperations: FileSystemOperations,
     artifact: File,
     into: File
   ): Unit =
     val isZip: Boolean = artifact.getName.endsWith(".zip")
-    val from: FileTree = (if isZip then project.zipTree else project.tarTree)(artifact)
+    val from: FileTree =
+      if isZip then archiveOperations.zipTree(artifact) else archiveOperations.tarTree(artifact)
     into.mkdir()
-    project.copy(_.from(from).into(into): Unit)
+    fileSystemOperations.copy((spec: CopySpec) =>
+      spec.from(from)
+      spec.into(into)
+      ()
+    )

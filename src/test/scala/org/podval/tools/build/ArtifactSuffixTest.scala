@@ -165,9 +165,12 @@ class ArtifactSuffixTest extends AnyFlatSpec, Matchers, TableDrivenPropertyCheck
         |""".stripMargin
     ))
     val flags: String =
-      """tasks.register('flags') {
-        |  doLast {
-        |    println("FLAGS jvm=${scalaBackend.jvm} js=${scalaBackend.js} native=${scalaBackend.native}")
+      """tasks.register('flags')
+        |afterEvaluate {
+        |  def text = "FLAGS jvm=${scalaBackend.jvm} js=${scalaBackend.js} native=${scalaBackend.native}"
+        |  tasks.named('flags').configure {
+        |    def captured = text
+        |    doLast { println(captured) }
         |  }
         |}
         |""".stripMargin
@@ -273,9 +276,12 @@ class ArtifactSuffixTest extends AnyFlatSpec, Matchers, TableDrivenPropertyCheck
            |  implementation project(':producer')
            |}
            |def expectedName = '$expectedJar'
+           |evaluationDependsOn(':producer')
+           |def producerJar = project(':producer').tasks.named('jar', org.gradle.jvm.tasks.Jar).flatMap { it.archiveFile }
            |tasks.withType(org.gradle.api.tasks.scala.ScalaCompile).configureEach {
+           |  def archiveFile = producerJar
            |  doFirst {
-           |    def archive = rootProject.project(':producer').tasks.named('jar', org.gradle.jvm.tasks.Jar).get().archiveFile.get().asFile
+           |    def archive = archiveFile.get().asFile
            |    if (archive.name != expectedName) {
            |      throw new GradleException("jar.archiveFile " + archive.name + " != " + expectedName)
            |    }
@@ -396,9 +402,12 @@ class ArtifactSuffixTest extends AnyFlatSpec, Matchers, TableDrivenPropertyCheck
          |  implementation project('$producerPath')
          |}
          |def expectedName = '$expectedJar'
+         |evaluationDependsOn('$producerPath')
+         |def producerJar = project('$producerPath').tasks.named('jar', org.gradle.jvm.tasks.Jar).flatMap { it.archiveFile }
          |tasks.withType(org.gradle.api.tasks.scala.ScalaCompile).configureEach {
+         |  def archiveFile = producerJar
          |  doFirst {
-         |    def archive = rootProject.project('$producerPath').tasks.named('jar', org.gradle.jvm.tasks.Jar).get().archiveFile.get().asFile
+         |    def archive = archiveFile.get().asFile
          |    if (archive.name != expectedName) {
          |      throw new GradleException("jar.archiveFile " + archive.name + " != " + expectedName)
          |    }

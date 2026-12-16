@@ -3,7 +3,7 @@ package org.podval.tools.nonjvm
 import org.gradle.api.{DefaultTask, Project}
 import org.gradle.api.file.{ConfigurableFileCollection, DirectoryProperty}
 import org.gradle.api.tasks.{CacheableTask, Classpath, InputFiles, Internal, SourceSet, TaskAction}
-import org.podval.tools.build.{Backend, OutputTask}
+import org.podval.tools.build.{Backend, OutputTask, PluginClasspath}
 import org.podval.tools.util.{Configurations, Files, Tasks}
 import scala.jdk.CollectionConverters.SetHasAsScala
 import java.io.File
@@ -11,14 +11,17 @@ import java.io.File
 @CacheableTask
 abstract class LinkTask[B <: NonJvmBackend] extends DefaultTask
   with Backend.Task[B]
-  with OutputTask:
+  with OutputTask
+  with PluginClasspath:
 
   @Internal def isTest: Boolean
 
   @InputFiles @Classpath def getRuntimeClasspath: ConfigurableFileCollection
   final def runtimeClasspath: Seq[File] = getRuntimeClasspath.getFiles.asScala.toSeq
  
-  @TaskAction final def execute(): Unit = link.link()
+  @TaskAction final def execute(): Unit =
+    addPluginClasspath()
+    link.link()
   def link: Link[B]
 
   // Set at configuration time. Output paths are derived from this during the task action.

@@ -33,7 +33,7 @@ final class BackendPlugin @Inject(
         )
 
     // Announce the project.
-    info(s"${backendProject.announcement}${if !IntelliJIdea.runningIn then "" else " [IJ]"}")
+    info(s"${backendProject.announcement}${if !IntelliJIdea.runningIn(project.getProviders) then "" else " [IJ]"}")
 
     // Configure the project.
     

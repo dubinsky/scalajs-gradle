@@ -8,7 +8,11 @@ import java.io.File
 
 // Builds whose daemon JVM arguments match share a Gradle daemon.
 // Non-empty `daemonJvmArguments` that no other project uses give this project's builds a daemon of their own.
-final class TestProject(projectName: Seq[String], daemonJvmArguments: Seq[String] = Seq.empty):
+final class TestProject(
+  projectName: Seq[String],
+  daemonJvmArguments: Seq[String] = Seq.empty,
+  extraArguments: Seq[String] = Seq.empty
+):
   val projectNameString: String = projectName.mkString("-")
   val pluginProjectDir: File = TestProject.root
   val projectDir: File = Files.file(
@@ -38,6 +42,9 @@ final class TestProject(projectName: Seq[String], daemonJvmArguments: Seq[String
     )
   )
 
+  private def arguments(taskArguments: Seq[String]): java.util.List[String] =
+    (daemonArgument ++ Seq("--configuration-cache") ++ extraArguments ++ taskArguments).asJava
+
   def test(commandLineIncludeTestNames: Seq[String]): TestResultsRetriever =
     // With ZIO Test on Scala.js and Scala Native, I get:
     //  The Daemon will expire immediately since the JVM garbage collector is thrashing.
@@ -51,8 +58,9 @@ final class TestProject(projectName: Seq[String], daemonJvmArguments: Seq[String
       then List.empty
       else List("--tests", commandLineIncludeTestNames.mkString("\"", ", ", "\""))
 
+    // `javaArgument` already carries the daemon JVM args plus the larger heap. Do not prepend `daemonArgument` again.
     val testOutput: String = gradleRunner
-      .withArguments((javaArgument ++ List("clean", "test", "-i") ++ testsArgument).asJava)
+      .withArguments((javaArgument ++ Seq("--configuration-cache") ++ extraArguments ++ List("clean", "test", "-i") ++ testsArgument).asJava)
       .forwardOutput
       .buildAndFail
       .getOutput
@@ -60,12 +68,12 @@ final class TestProject(projectName: Seq[String], daemonJvmArguments: Seq[String
     TestResultsRetriever(projectDir)
 
   def run: String = gradleRunner
-    .withArguments((daemonArgument :+ "run").asJava)
+    .withArguments(arguments(Seq("run")))
     .build
     .getOutput
 
-  def build(arguments: String*): String = gradleRunner
-    .withArguments((daemonArgument ++ arguments).asJava)
+  def build(taskArguments: String*): String = gradleRunner
+    .withArguments(arguments(taskArguments))
     .forwardOutput
     .build
     .getOutput

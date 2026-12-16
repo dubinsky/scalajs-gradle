@@ -12,6 +12,14 @@ class ScalaSettingsPluginTest extends AnyFlatSpec, Matchers:
   private val linkTask: String = "link - Links Scala.js code."
   private val scala3 = ScalaBinaryVersion.Scala3WithScala3Library.scalaVersionDefault
 
+  "configuration cache" should "configure and run nodeSetup" in:
+    // includeBuild of this project changes the plugin jar input, so a second run may store a new entry
+    // instead of reusing the first one. Either line means the run used the configuration cache.
+    val testProject: TestProject = project(caseName = "configuration-cache", backend = Some("js"))
+    val ranWithCache = include("Configuration cache entry stored") or include("Reusing configuration cache")
+    testProject.build("tasks", "--all") should ranWithCache
+    testProject.build("nodeSetup") should ranWithCache
+
   "scalaBackend.backend" should "select the Scala.js backend" in:
     val output: String = project(caseName = "backend-js", backend = Some("js")).build("tasks", "--all")
     output should include(linkTask)

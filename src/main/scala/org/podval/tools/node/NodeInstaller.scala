@@ -1,5 +1,9 @@
 package org.podval.tools.node
 
+import org.gradle.api.Project
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ProviderFactory
+import org.gradle.process.ExecSpec
 import org.podval.tools.build.{Dependency, Installer, Version}
 import org.podval.tools.util.Strings
 import java.io.File
@@ -7,8 +11,54 @@ import java.nio.file.{Files, Path, Paths}
 
 // Describes Node distribution's packaging and structure.
 object NodeInstaller extends Installer[Node]:
-  private val os: Os = Os.get
-  private val isWindows: Boolean = os == Os.Windows
+  // Filled by prepare() from ProviderFactory so configuration does not call System.getProperty or `uname`.
+  private var preparedOs: Option[Os] = None
+  private var preparedArch: Option[String] = None
+
+  private def os: Os = preparedOs.getOrElse(Os.get)
+
+  private def isWindows: Boolean = os == Os.Windows
+
+  // Os, architecture, and `which` are configuration inputs when nodeSetup is realized.
+  def prepare(providers: ProviderFactory): Unit = synchronized {
+    // Read on every configuration so the configuration cache fingerprints the values.
+    // The first result is kept for the daemon; the machine does not change arch mid-build.
+    val resolved: Os = Os.from(
+      providers.systemProperty("os.name").getOrNull,
+      providers.systemProperty("java.specification.vendor").getOrNull
+    )
+    val arch: String =
+      if resolved.hasUname then
+        providers.exec((spec: ExecSpec) =>
+          spec.setCommandLine(java.util.List.of("uname", "-m"))
+          ()
+        ).getStandardOutput.getAsText.get.trim
+      else providers.systemProperty("os.arch").getOrNull
+    if preparedOs.isEmpty then
+      preparedOs = Some(resolved)
+      preparedArch = Some(arch)
+  }
+
+  // An explicit version is installed even when node is on PATH. An unset version uses the system node.
+  def wireDistribution(project: Project, version: Option[Version], archive: RegularFileProperty): Unit =
+    val providers: ProviderFactory = project.getProviders
+    if version.isDefined || !systemNodeUsable(providers) then
+      prepare(providers)
+      archive.set(resolveArchive(project, version.getOrElse(versionDefault)))
+
+  private def systemNodeUsable(providers: ProviderFactory): Boolean =
+    prepare(providers)
+    !isWindows && onPath(providers, "node") && onPath(providers, "npm")
+
+  private def onPath(providers: ProviderFactory, command: String): Boolean =
+    try
+      val exitCode: Int = providers.exec((spec: ExecSpec) =>
+        spec.setCommandLine(java.util.List.of("which", command))
+        spec.setIgnoreExitValue(true)
+        ()
+      ).getResult.get.getExitValue
+      exitCode == 0
+    catch case _: Exception => false
 
   override def versionDefault: Version = Version("26.13.1")
   override def group: String = "org.nodejs"
@@ -35,10 +85,10 @@ object NodeInstaller extends Installer[Node]:
       case _ => throw IllegalArgumentException(s"Unsupported OS: $os")
 
     // Gradle Node plugin's code claims that Java returns "arm" on all ARM variants.
-    val arch: String =
-      if Os.get.hasUname
-      then Exec("uname -m")
-      else System.getProperty("os.arch")
+    // prepare() supplies the architecture from ProviderFactory. This fallback is execution-only.
+    val arch: String = preparedArch.getOrElse(
+      if os.hasUname then Exec("uname -m") else System.getProperty("os.arch")
+    )
 
     val osArch: String = arch.toLowerCase match
       case "x86_64"  => "x64"
@@ -81,7 +131,7 @@ object NodeInstaller extends Installer[Node]:
         npm.getParent.relativize(Paths.get(npmCliJs))
       )
 
-  override def fromOs: Option[Node] = if Os.get == Os.Windows then None else
+  override def fromOs: Option[Node] = if isWindows then None else
     for
       node <- Exec.which("node")
       npm  <- Exec.which("npm")

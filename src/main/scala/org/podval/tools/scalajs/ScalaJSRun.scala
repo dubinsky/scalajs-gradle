@@ -8,7 +8,7 @@ import org.scalajs.jsenv.jsdomnodejs.JSDOMNodeJSEnv
 import org.scalajs.jsenv.nodejs.NodeJSEnv
 import org.scalajs.linker.interface.Report
 import org.scalajs.testing.adapter.TestAdapter
-import java.io.InputStream
+import java.io.{File, InputStream}
 import java.nio.file.Path
 import scala.concurrent.Await
 import scala.concurrent.duration.Duration
@@ -16,7 +16,10 @@ import scala.concurrent.duration.Duration
 final class ScalaJSRun(
   val jsEnvKind: JSEnvKind,
   nodeProject: NodeProject,
-  link: ScalaJSLink,
+  jsDirectory: File,
+  reportBinFile: File,
+  moduleKind: ModuleKind,
+  useWebAssembly: Boolean,
   output: Output
 ) extends ScalaJSBuild(output) with Run[ScalaJSBackend.type]:
   override def run(runner: Runner): Unit =
@@ -58,13 +61,19 @@ final class ScalaJSRun(
       isScala3 = isScala3
     )
 
-  private lazy val linkedModule: (Report.Module, Path, Input) = link.module(jsEnvKind)
+  private lazy val linkedModule: (Report.Module, Path, Input) = ScalaJSLink.module(
+    jsEnvKind = jsEnvKind,
+    moduleKind = moduleKind,
+    reportBinFile = reportBinFile,
+    jsDirectory = jsDirectory,
+    abort = abort
+  )
 
   private def nodeLaunch: (String, Map[String, String], List[String]) =
     val executable: String = nodeProject.node.node.getAbsolutePath
     val env: Map[String, String] = nodeProject.nodeEnv.toMap
     // see https://www.scala-js.org/doc/project/webassembly.html
-    val args: List[String] = if !link.useWebAssembly then List.empty else List(
+    val args: List[String] = if !useWebAssembly then List.empty else List(
       "--experimental-wasm-exnref",           // always required
       "--experimental-wasm-jspi",             // for JSPI, used by async/await
       "--experimental-wasm-imported-strings", // for JS string builtins

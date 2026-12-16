@@ -1,8 +1,9 @@
 package org.podval.tools.scalajs
 
 import org.gradle.api.Project
+import org.gradle.api.file.{DirectoryProperty, RegularFileProperty}
 import org.gradle.api.provider.Property
-import org.gradle.api.tasks.{CacheableTask, Input}
+import org.gradle.api.tasks.{CacheableTask, Input, Internal, TaskProvider}
 import org.gradle.work.DisableCachingByDefault
 import org.podval.tools.node.NodeProjectTask
 import org.podval.tools.nonjvm.RunTask
@@ -12,10 +13,29 @@ import scala.reflect.ClassTag
 trait ScalaJSRunTask[L <: ScalaJSLinkTask : ClassTag] extends RunTask[ScalaJSBackend.type, L] with NodeProjectTask:
   @Input def getJsEnv: Property[String]
 
+  // Copied from the link task during configuration. The run task does not keep that task.
+  @Input def getLinkedModuleKind: Property[String]
+
+  @Input def getLinkedUseWebAssembly: Property[Boolean]
+
+  @Internal def getLinkedJsDirectory: DirectoryProperty
+
+  @Internal def getLinkedReportBin: RegularFileProperty
+
+  final override def acceptLinkTask(provider: TaskProvider[L]): Unit =
+    val link: L = provider.get
+    getLinkedModuleKind.set(link.getModuleKind.get)
+    getLinkedUseWebAssembly.set(link.getUseWebAssembly.get)
+    getLinkedJsDirectory.set(link.getJSDirectory)
+    getLinkedReportBin.set(link.getReportBinFile)
+
   final override protected def run: ScalaJSRun = ScalaJSRun(
     jsEnvKind = JSEnvKind(getJsEnv),
     nodeProject = nodeProject,
-    link = linkTask.link,
+    jsDirectory = getLinkedJsDirectory.get.getAsFile,
+    reportBinFile = getLinkedReportBin.get.getAsFile,
+    moduleKind = ModuleKind(getLinkedModuleKind),
+    useWebAssembly = UseWebAssembly(getLinkedUseWebAssembly),
     output = output
   )
 
