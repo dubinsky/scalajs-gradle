@@ -18,8 +18,10 @@ final class Node(
 
   def bin: File = node.getParentFile
   
-  lazy val version: Version =
-    if !node.exists
-    then Version("0.0.0")
+  // Do not remember 0.0.0. Installer logs this Node before the distribution is unpacked.
+  def version: Version =
+    if !node.exists then Version("0.0.0") else versionOnce
+
+  private lazy val versionOnce: Version =
     // version printed by `node` starts with "v"
-    else Version(Exec(s"$node -v").drop(1))
+    Version(Exec(s"$node -v").drop(1))
