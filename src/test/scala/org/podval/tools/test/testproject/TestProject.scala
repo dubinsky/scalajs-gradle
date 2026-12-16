@@ -25,11 +25,18 @@ final class TestProject(projectName: Seq[String], daemonJvmArguments: Seq[String
     .create
     .withProjectDir(projectDir)
 
-  private def jvmArgsArgument(jvmArguments: Seq[String]): List[String] =
-    if jvmArguments.isEmpty then List.empty else List(s"-Dorg.gradle.jvmargs=${jvmArguments.mkString(" ")}")
-
-  // `run` and `build` keep the default daemon unless this project asks for a daemon of its own.
-  private def daemonArgument: List[String] = jvmArgsArgument(daemonJvmArguments)
+  // Every nested build passes the same memory flags, so those builds share a daemon
+  // unless `daemonJvmArguments` distinguishes one.
+  // The default is -Xmx2g -XX:MaxMetaspaceSize=512m.
+  // org.podval.tools.test.nestedMaxHeap, or ORG_PODVAL_TOOLS_TEST_NESTED_MAX_HEAP when that
+  // property is absent, replaces the -Xmx size.
+  private def daemonArgument: List[String] = TestProject.gradleJvmArgsOption(
+    TestProject.nestedJvmArguments(
+      daemonJvmArguments = daemonJvmArguments,
+      property = Option(System.getProperty(TestProject.nestedMaxHeapProperty)),
+      environment = Option(System.getenv(TestProject.nestedMaxHeapEnvironment))
+    )
+  )
 
   def test(commandLineIncludeTestNames: Seq[String]): TestResultsRetriever =
     // With ZIO Test on Scala.js and Scala Native, I get:
@@ -37,7 +44,7 @@ final class TestProject(projectName: Seq[String], daemonJvmArguments: Seq[String
     //  The currently configured max heap space is '512 MiB' and the configured max metaspace is '384 MiB'.
     // Settings from ~/.gradle/gradle.properties do not have effect when using GradleRunner,
     // and anyway, I need to bump the memory for running on the GitHub CI...
-    val javaArgument: Seq[String] = jvmArgsArgument("-Xmx16g" +: daemonJvmArguments) // "-XX:MaxMetaspaceSize=512m -XX:+HeapDumpOnOutOfMemoryError"
+    val javaArgument: Seq[String] = daemonArgument
 
     val testsArgument: List[String] =
       if commandLineIncludeTestNames.isEmpty
@@ -64,6 +71,41 @@ final class TestProject(projectName: Seq[String], daemonJvmArguments: Seq[String
     .getOutput
 
 object TestProject:
+  // `build.gradle` copies the Gradle property onto the test JVM, which is where this is read.
+  // The environment variable supplies the size when that property is absent.
+  val nestedMaxHeapProperty: String = "org.podval.tools.test.nestedMaxHeap"
+  val nestedMaxHeapEnvironment: String = "ORG_PODVAL_TOOLS_TEST_NESTED_MAX_HEAP"
+  val defaultNestedMaxHeap: String = "2g"
+  val nestedMaxMetaspace: String = "512m"
+
+  private val maxHeapSize: scala.util.matching.Regex = """[0-9]+[kKmMgGtT]?""".r
+
+  def nestedMaxHeapSize(property: Option[String], environment: Option[String]): Option[String] =
+    nonBlank(property).orElse(nonBlank(environment)).map(normalizeMaxHeap)
+
+  def normalizeMaxHeap(value: String): String =
+    val size: String = value.trim.stripPrefix("-Xmx")
+    if !maxHeapSize.matches(size) then
+      throw IllegalArgumentException(
+        s"$nestedMaxHeapProperty must be one -Xmx size such as 4g or 8g, not '$value'."
+      )
+    size
+
+  def nestedJvmArguments(
+    daemonJvmArguments: Seq[String],
+    property: Option[String],
+    environment: Option[String]
+  ): Seq[String] =
+    val heap: String = nestedMaxHeapSize(property, environment).getOrElse(defaultNestedMaxHeap)
+    Seq(s"-Xmx$heap", s"-XX:MaxMetaspaceSize=$nestedMaxMetaspace") ++ daemonJvmArguments
+
+  def gradleJvmArgsOption(jvmArguments: Seq[String]): List[String] =
+    if jvmArguments.isEmpty then List.empty
+    else List(s"-Dorg.gradle.jvmargs=${jvmArguments.mkString(" ")}")
+
+  private def nonBlank(value: Option[String]): Option[String] =
+    value.map(_.trim).filter(_.nonEmpty)
+
   def root: File = Files.url2file(getClass.getResource("/org/podval/tools/test/testproject/anchor.txt"))
     .getParentFile // testproject
     .getParentFile // test

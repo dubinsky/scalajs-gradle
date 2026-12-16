@@ -10,6 +10,13 @@ A return at 10 minutes or at 15 minutes is not the result.
 If the build is still running, wait again for the remainder of the 40 minutes.
 Do not continue until Gradle prints `BUILD SUCCESSFUL` or `BUILD FAILED`.
 
+Nested TestKit builds pass `-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m`.
+The Gradle property `org.podval.tools.test.nestedMaxHeap` replaces the `-Xmx` size.
+The environment variable `ORG_PODVAL_TOOLS_TEST_NESTED_MAX_HEAP` supplies that size when the property is absent.
+The value is one `-Xmx` size, such as `8g`.
+`./gradlew check -Porg.podval.tools.test.nestedMaxHeap=8g` uses that larger heap for a desktop run.
+The same property in `gradle.properties` applies to every `./gradlew` run in that checkout.
+
 Version names in `gradle.properties` and in the README attribute block come from
 `org.podval.tools.backend.VersionsWriter`.
 That object names the Gradle version, the plugin version, the dependency versions, and the test-framework versions (`TestFramework.all`,

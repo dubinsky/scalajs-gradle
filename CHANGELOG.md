@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Nested TestKit builds pass `-Xmx2g -XX:MaxMetaspaceSize=512m`.
+  The Gradle property `org.podval.tools.test.nestedMaxHeap`, or `ORG_PODVAL_TOOLS_TEST_NESTED_MAX_HEAP`
+  when that property is absent, replaces the `-Xmx` size.
 - `node.devModules` lists development npm packages.
   `nodeSetup` installs them with `npm install --save-dev --save-exact --include=dev`, and installs `node.modules`
   with `npm install --save-prod --save-exact --include=dev`.
