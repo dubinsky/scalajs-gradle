@@ -20,9 +20,15 @@ class ViteBundleTest extends AnyFlatSpec, Matchers:
     assertViteInstalled(testProject.projectDir)
     assertBundle(testProject.projectDir)
 
-    // A second entry would configure the task again and hide arguments the cache did not restore.
-    val second: String = build(testProject)
-    second should include("Reusing configuration cache")
+    // Configuration lists the project directory. The first execution creates node_modules,
+    // package.json, and package-lock.json, so the next run stores a new entry.
+    build(testProject)
+    assertBundle(testProject.projectDir)
+
+    // This run restores that entry. A reconfiguration would set the arguments from the build script again.
+    val restored: String = build(testProject)
+    restored should include("Reusing configuration cache")
+    restored should include("npm exec vite build")
     assertBundle(testProject.projectDir)
 
   private def assertSetupBeforeBundle(output: String): Unit =
