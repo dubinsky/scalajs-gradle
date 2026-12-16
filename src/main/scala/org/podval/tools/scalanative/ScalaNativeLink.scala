@@ -68,9 +68,9 @@ final class ScalaNativeLink(
         .withLogger(backendLogger)
       )(using Scope.forever)
     )
-    // The run task reads this path. It does not call artifactPath during configuration:
-    // that loads the native toolchain before its classpath is installed.
-    Files.write(binaryPathFile, artifactPath.toString)
+    // File name only. A build-cache hit restores this file next to the binary in the
+    // local build directory; an absolute path would still name the machine that linked.
+    Files.write(binaryPathFile, artifactPath.getFileName.toString)
 
 object ScalaNativeLink:
   private def toNative(lto: LTO): LTON = lto match

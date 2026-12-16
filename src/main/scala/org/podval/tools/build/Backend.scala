@@ -113,14 +113,19 @@ abstract class Backend(
   final protected def registerTestTask(
     project: Project,
     dependsOn: Option[TaskProvider[?]]
-  ): TaskProvider[?] = registerTask(
-    project,
-    taskClass = testTaskClass,
-    taskName = Tasks.testTaskName(project),
-    before = "Tests",
-    after = " using sbt frameworks",
-    group = Tasks.verificationGroup,
-    dependsOn = dependsOn,
-    // Replace 'test' task.
-    replace = true
-  )
+  ): TaskProvider[?] =
+    val provider: TaskProvider[?] = registerTask(
+      project,
+      taskClass = testTaskClass,
+      taskName = Tasks.testTaskName(project),
+      before = "Tests",
+      after = " using sbt frameworks",
+      group = Tasks.verificationGroup,
+      dependsOn = dependsOn,
+      // Replace 'test' task.
+      replace = true
+    )
+    provider.configure((task: GTask) =>
+      task.asInstanceOf[TestTask[?]].getTestsCanNotBeForked.set(testsCanNotBeForked)
+    )
+    provider

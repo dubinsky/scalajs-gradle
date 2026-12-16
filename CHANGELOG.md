@@ -5,9 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- Configuration cache. `nodeSetup` resolves the Node distribution during configuration and does not use the project
+- Configuration cache. `nodeSetup` resolves the Node distribution during configuration, including the install directory and any node and npm already on `PATH`, and does not use the project
   while the task runs. `run` copies the link outputs instead of retaining the link task. Link and test install the
-  linker jars when they run, including when a cached configuration is reused. `idea.active` is read with
+  linker jars when they run, including when a cached configuration is reused. Scala Native writes the linked binary's
+  file name into `binary-path.txt`, and `run` resolves that name beside the file. `idea.active` is read with
   `ProviderFactory.systemProperty`. The test builds pass `--configuration-cache`.
 - `nodeSetup` skips `npm install` when `build/node/setup.stamp` matches the resolved Node.js version, the module
   list, and `package.json`, and `node_modules` is present.

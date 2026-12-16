@@ -112,14 +112,19 @@ class ScalaDependencyNotationTest extends AnyFlatSpec, Matchers:
        |  KotlinClosure1<ScalaDependency, ScalaDependency>({ scala2() })
        |)
        |
+       |val lines = listOf(
+       |  "NOTATION plain=" + plain,
+       |  "NOTATION lambda=" + lambda,
+       |  "NOTATION closure=" + closure,
+       |  "NOTATION pluginPlain=" + pluginPlain,
+       |  "NOTATION pluginLambda=" + pluginLambda,
+       |  "NOTATION pluginClosure=" + pluginClosure
+       |).map { it.toString() }
+       |
        |tasks.register("notations") {
+       |  val captured = lines
        |  doLast {
-       |    println("NOTATION plain=" + plain)
-       |    println("NOTATION lambda=" + lambda)
-       |    println("NOTATION closure=" + closure)
-       |    println("NOTATION pluginPlain=" + pluginPlain)
-       |    println("NOTATION pluginLambda=" + pluginLambda)
-       |    println("NOTATION pluginClosure=" + pluginClosure)
+       |    captured.forEach { println(it) }
        |  }
        |}
        |""".stripMargin

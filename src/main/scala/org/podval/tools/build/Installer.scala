@@ -31,10 +31,12 @@ trait Installer[T] extends Dependency:
     ifDoesNotExist = (dependencyWithVersion, _) => output.abort(s"Needed dependency does not exist: $dependencyWithVersion")
   )
 
-  // The archive was resolved during configuration. Unpacking stays in the task action.
+  // The archive and install directory were chosen during configuration. Unpacking stays in the task action.
   final def materialize(
     version: Option[Version],
     gradleUserHomeDir: File,
+    installRoot: File,
+    systemNode: Option[T],
     archive: Option[File],
     archiveOperations: ArchiveOperations,
     fileSystemOperations: FileSystemOperations,
@@ -42,17 +44,29 @@ trait Installer[T] extends Dependency:
   ): T = get(
     version = version,
     gradleUserHomeDir = gradleUserHomeDir,
+    installRoot = Some(installRoot),
+    systemNode = systemNode,
     output = output,
     ifDoesNotExist = (dependencyWithVersion, result) => installFromArchive(
       dependencyWithVersion,
       result,
-      gradleUserHomeDir,
+      installRoot.getParentFile,
       archive,
       archiveOperations,
       fileSystemOperations,
       output
     )
   )
+
+  final def installationRoot(gradleUserHomeDir: File, version: Version): File =
+    val dependencyVersion: DependencyVersion = this.withVersion(
+      version = version,
+      scalaVersion = None
+    )
+    Files.fileSeq(
+      installsInto(gradleUserHomeDir, dependencyVersion),
+      archiveSubdirectoryPath(version)
+    )
 
   final def resolveArchive(project: Project, version: Version): File =
     val dependencyVersion: DependencyVersion = this.withVersion(
@@ -72,27 +86,40 @@ trait Installer[T] extends Dependency:
   private def get(
     version: Option[Version],
     gradleUserHomeDir: File,
+    installRoot: Option[File] = None,
+    systemNode: Option[T] = None,
     output: Output,
     ifDoesNotExist: (DependencyVersion, T) => Unit
   ): T =
+    def located(version: Version): File = installRoot.getOrElse {
+      val dependencyVersion: DependencyVersion = this.withVersion(
+        version = version,
+        scalaVersion = None
+      )
+      Files.fileSeq(
+        installsInto(gradleUserHomeDir, dependencyVersion),
+        archiveSubdirectoryPath(version)
+      )
+    }
+
     def getInternal(version: Version) =
       val dependencyVersion: DependencyVersion = this.withVersion(
         version = version,
         scalaVersion = None
      )
 
-      val result: T = installation(root = Files.fileSeq(
-        installsInto(gradleUserHomeDir, dependencyVersion),
-        archiveSubdirectoryPath(version)
-      ))
+      val result: T = installation(root = located(version))
   
       if exists(result)
       then output.info("Installer", s"Existing $dependencyVersion detected: $result")
       else ifDoesNotExist(dependencyVersion, result)
       result
+
+    val usableSystem: Option[T] = systemNode.filter(exists)
     
     version
       .map(getInternal)
+      .orElse(usableSystem)
       .orElse(fromOs)
       .getOrElse:
         val version: Version = versionDefault
@@ -102,7 +129,7 @@ trait Installer[T] extends Dependency:
   private def installFromArchive(
     dependencyVersion: DependencyVersion,
     result: T,
-    gradleUserHomeDir: File,
+    installsInto: File,
     archive: Option[File],
     archiveOperations: ArchiveOperations,
     fileSystemOperations: FileSystemOperations,
@@ -113,8 +140,6 @@ trait Installer[T] extends Dependency:
     ))
     output.lifecycle("Installer", s"Installing $dependencyVersion as $result")
     output.info("Installer", s"Resolved $dependencyVersion: $artifact")
-
-    val installsInto: File = this.installsInto(gradleUserHomeDir, dependencyVersion)
     output.info("Installer", s"Unpacking $artifact into $installsInto")
 
     Files.unpack(

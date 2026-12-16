@@ -1,11 +1,11 @@
 package org.podval.tools.node
 
 import org.gradle.api.Project
-import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.file.{DirectoryProperty, RegularFileProperty}
 import org.gradle.api.provider.ProviderFactory
 import org.gradle.process.ExecSpec
 import org.podval.tools.build.{Dependency, Installer, Version}
-import org.podval.tools.util.Strings
+import org.podval.tools.util.{Projects, Strings}
 import java.io.File
 import java.nio.file.{Files, Path, Paths}
 
@@ -14,6 +14,9 @@ object NodeInstaller extends Installer[Node]:
   // Filled by prepare() from ProviderFactory so configuration does not call System.getProperty or `uname`.
   private var preparedOs: Option[Os] = None
   private var preparedArch: Option[String] = None
+  // Set from the task at execution. The configuration cache does not restore the fields above.
+  private var rememberedClassifier: Option[String] = None
+  private var computedClassifier: Option[String] = None
 
   private def os: Os = preparedOs.getOrElse(Os.get)
 
@@ -39,26 +42,50 @@ object NodeInstaller extends Installer[Node]:
       preparedArch = Some(arch)
   }
 
-  // An explicit version is installed even when node is on PATH. An unset version uses the system node.
-  def wireDistribution(project: Project, version: Option[Version], archive: RegularFileProperty): Unit =
+  // An explicit version is installed even when node is on PATH.
+  // An unset version prefers the node and npm paths found here, and still resolves the default
+  // distribution so execution can unpack it when those paths are gone.
+  def wireDistribution(
+    project: Project,
+    version: Option[Version],
+    archive: RegularFileProperty,
+    installRoot: DirectoryProperty,
+    systemNode: RegularFileProperty,
+    systemNpm: RegularFileProperty
+  ): Unit =
     val providers: ProviderFactory = project.getProviders
-    if version.isDefined || !systemNodeUsable(providers) then
-      prepare(providers)
-      archive.set(resolveArchive(project, version.getOrElse(versionDefault)))
-
-  private def systemNodeUsable(providers: ProviderFactory): Boolean =
     prepare(providers)
-    !isWindows && onPath(providers, "node") && onPath(providers, "npm")
+    val effective: Version = version.getOrElse(versionDefault)
+    archive.set(resolveArchive(project, effective))
+    installRoot.set(installationRoot(Projects.gradleUserHomeDir(project), effective))
+    systemNodeOnPath(providers).foreach { (node, npm) =>
+      systemNode.set(node)
+      systemNpm.set(npm)
+    }
 
-  private def onPath(providers: ProviderFactory, command: String): Boolean =
+  def rememberClassifier(value: String): Unit = synchronized {
+    rememberedClassifier = Some(value)
+  }
+
+  private def systemNodeOnPath(providers: ProviderFactory): Option[(File, File)] =
+    if isWindows then None
+    else
+      for
+        node <- which(providers, "node")
+        npm <- which(providers, "npm")
+      yield (File(node), File(npm))
+
+  private def which(providers: ProviderFactory, command: String): Option[String] =
     try
-      val exitCode: Int = providers.exec((spec: ExecSpec) =>
+      val exec = providers.exec((spec: ExecSpec) =>
         spec.setCommandLine(java.util.List.of("which", command))
         spec.setIgnoreExitValue(true)
         ()
-      ).getResult.get.getExitValue
-      exitCode == 0
-    catch case _: Exception => false
+      )
+      val result = exec.getResult.get
+      if result.getExitValue == 0 then Some(exec.getStandardOutput.getAsText.get.trim).filter(_.nonEmpty)
+      else None
+    catch case _: Exception => None
 
   override def versionDefault: Version = Version("26.13.1")
   override def group: String = "org.nodejs"
@@ -74,7 +101,18 @@ object NodeInstaller extends Installer[Node]:
     ivy = "v[revision]/ivy.xml"
   ))
 
-  override lazy val classifier: Option[String] =
+  // rememberedClassifier wins after a configuration-cache restore. computedClassifier is this JVM's fallback.
+  override def classifier: Option[String] = synchronized {
+    rememberedClassifier.orElse {
+      computedClassifier.orElse {
+        val computed: Option[String] = Some(computeClassifier())
+        computedClassifier = computed
+        computed
+      }
+    }
+  }
+
+  private def computeClassifier(): String =
     val osName: String = os match
       case Os.Windows => "win"
       case Os.Mac     => "darwin"
@@ -104,7 +142,7 @@ object NodeInstaller extends Installer[Node]:
       case "armv8l"  => "arm64" // *not* "armv8l"!
       case _ => throw IllegalArgumentException(s"Unsupported architecture: $name")
 
-    Some(s"$osName-$osArch")
+    s"$osName-$osArch"
 
   override def archiveSubdirectoryPath(version: Version): Seq[String] = Seq(
     s"$artifact-v$version${Strings.prefix("-", classifier)}"

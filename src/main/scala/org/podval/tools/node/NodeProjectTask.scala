@@ -12,7 +12,15 @@ trait NodeProjectTask extends RunnerTask:
 
   @Internal def getNodeProjectRoot: Property[File]
 
-  final def nodeProject: NodeProject = NodeInstaller
+  // Captured at configuration. Execution does not recompute os.arch or uname.
+  @Internal def getNodeClassifier: Property[String]
+
+  final def rememberNodeClassifier(): Unit =
+    Option(getNodeClassifier.getOrNull).foreach(NodeInstaller.rememberClassifier)
+
+  final def nodeProject: NodeProject =
+    rememberNodeClassifier()
+    NodeInstaller
     .getInstalled(
       version = Version(getVersion),
       gradleUserHomeDir = getGradleUserHomeDir.get,
