@@ -5,9 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- `node.devModules` lists npm packages installed with `npm install --save-dev --include=dev`.
-  `node.modules` stays the production list.
-  A module string can include a version, such as `jsdom@26.1.0`.
+- `node.devModules` lists development npm packages.
+  `nodeSetup` installs them with `npm install --save-dev --save-exact --include=dev`, and installs `node.modules`
+  with `npm install --save-prod --save-exact --include=dev`.
+  A spec moved from `devModules`, or listed in both, is saved in `dependencies`.
+  `--include=dev` is on every install, so `NODE_ENV=production` does not prune `devDependencies`.
+  `--save-exact` stores `jsdom@26.1.0` as `26.1.0`.
   The setup stamp includes both lists.
   An empty `devModules` list leaves an existing stamp unchanged.
 - `nodeSetup` skips `npm install` when `build/node/setup.stamp` matches the resolved Node.js version, the module

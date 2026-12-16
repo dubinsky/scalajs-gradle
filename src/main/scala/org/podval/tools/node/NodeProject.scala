@@ -10,6 +10,18 @@ import java.nio.file.Files as JFiles
 
 object NodeProject:
   private val logger: Logger = Logging.getLogger(getClass)
+
+  // Development installs run first. The production install then moves a spec that is also in `modules`
+  // into dependencies. One npm command cannot save into both sections.
+  def installCommands(modules: List[String], devModules: List[String]): List[List[String]] =
+    val dev: List[List[String]] =
+      if devModules.isEmpty then Nil else List(npmInstall(save = "dev", devModules))
+    val prod: List[List[String]] =
+      if modules.nonEmpty || devModules.isEmpty then List(npmInstall(save = "prod", modules)) else Nil
+    dev ++ prod
+
+  private def npmInstall(save: String, modules: List[String]): List[String] =
+    List("install", s"--save-$save", "--save-exact", "--include=dev") ++ modules
   
 final class NodeProject(
   val node: Node,
@@ -46,10 +58,7 @@ final class NodeProject(
 
   private def installRequested(installModules: List[String], devModules: List[String], log: Boolean): Unit =
     nodeModules.mkdirs()
-    if installModules.nonEmpty || devModules.isEmpty then
-      npm(List("install") ++ installModules, log = log)
-    if devModules.nonEmpty then
-      npm(List("install", "--save-dev", "--include=dev") ++ devModules, log = log)
+    NodeProject.installCommands(installModules, devModules).foreach(arguments => npm(arguments, log = log))
 
   private def installIsCurrent(
     installModules: List[String],
