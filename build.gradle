@@ -86,6 +86,31 @@ gradlePlugin {
   }
 }
 
+// Optional larger -Xmx for nested TestKit builds. TestProject reads the system property.
+// The Gradle property wins over ORG_PODVAL_TOOLS_TEST_NESTED_MAX_HEAP.
+// When both are absent, nested builds use -Xmx2g -XX:MaxMetaspaceSize=512m.
+def nestedTestKitMaxHeap(provider) {
+  def value = provider.getOrNull()
+  if (value == null) {
+    return null
+  }
+  def trimmed = value.trim()
+  return trimmed.isEmpty() ? null : trimmed
+}
+
+def nestedMaxHeapProperty = providers.gradleProperty('org.podval.tools.test.nestedMaxHeap')
+def nestedMaxHeapEnvironment = providers.environmentVariable('ORG_PODVAL_TOOLS_TEST_NESTED_MAX_HEAP')
+
+tasks.withType(Test).configureEach {
+  def value = nestedTestKitMaxHeap(nestedMaxHeapProperty)
+  if (value == null) {
+    value = nestedTestKitMaxHeap(nestedMaxHeapEnvironment)
+  }
+  if (value != null) {
+    systemProperty('org.podval.tools.test.nestedMaxHeap', value)
+  }
+}
+
 tasks.register('writeVersions', JavaExec) {
   group = 'build'
   description = 'Rewrite gradle.properties and the README attribute block from VersionsWriter.'
