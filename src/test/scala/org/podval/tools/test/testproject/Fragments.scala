@@ -32,16 +32,6 @@ object Fragments:
        |}
        |""".stripMargin
        
-  def continueOnFailure: String =
-    s"""// Do not stop on test failures (needed when test tasks for multiple backends need to run):
-       |gradle.startParameter.continueOnFailure = true
-       |""".stripMargin
-
-  def noJava: String =
-    s"""// There is no Java in the project :)
-       |project.gradle.startParameter.excludedTaskNames.add('compileJava')
-       |""".stripMargin
-  
   def scalaJavaVersion: String =
     s"""tasks.withType(ScalaCompile).configureEach {scalaCompileOptions.additionalParameters = ['-release:17'] }
        |""".stripMargin

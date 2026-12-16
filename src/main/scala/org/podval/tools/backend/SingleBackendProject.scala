@@ -18,7 +18,7 @@ final class SingleBackendProject(
     val sharedString: String = if sharedProjects.isEmpty then "" else s" [+${Strings.toString(sharedProjects, _.name)}]"
     s"using Scala backend ${backend.name}$sharedString"
 
-  private lazy val isRunningInIntelliJ: Boolean = IntelliJIdea.runningIn
+  private lazy val isRunningInIntelliJ: Boolean = IntelliJIdea.runningIn(project.getProviders)
 
   override def apply(): Unit =
     // Create extension.

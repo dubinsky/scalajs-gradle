@@ -2,7 +2,8 @@ package org.podval.tools.build
 
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
-import org.podval.tools.util.{Files, Projects}
+import org.gradle.api.file.{ArchiveOperations, FileSystemOperations}
+import org.podval.tools.util.Files
 import java.io.File
 
 trait Installer[T] extends Dependency:
@@ -30,23 +31,42 @@ trait Installer[T] extends Dependency:
     ifDoesNotExist = (dependencyWithVersion, _) => output.abort(s"Needed dependency does not exist: $dependencyWithVersion")
   )
 
-  final def getInstalledOrInstall(
+  // The archive was resolved during configuration. Unpacking stays in the task action.
+  final def materialize(
     version: Option[Version],
-    project: Project,
+    gradleUserHomeDir: File,
+    archive: Option[File],
+    archiveOperations: ArchiveOperations,
+    fileSystemOperations: FileSystemOperations,
     output: Output
-  ): T =
-    val gradleUserHomeDir: File = Projects.gradleUserHomeDir(project)
-    get(
+  ): T = get(
+    version = version,
+    gradleUserHomeDir = gradleUserHomeDir,
+    output = output,
+    ifDoesNotExist = (dependencyWithVersion, result) => installFromArchive(
+      dependencyWithVersion,
+      result,
+      gradleUserHomeDir,
+      archive,
+      archiveOperations,
+      fileSystemOperations,
+      output
+    )
+  )
+
+  final def resolveArchive(project: Project, version: Version): File =
+    val dependencyVersion: DependencyVersion = this.withVersion(
       version = version,
-      gradleUserHomeDir = gradleUserHomeDir,
-      output = output,
-      ifDoesNotExist = (dependencyWithVersion, result) => install(
-        dependencyWithVersion, 
-        result,
-        gradleUserHomeDir,
-        project,
-        output
-      )
+      scalaVersion = None
+    )
+    dependencyVersion.resolve(
+      project = project,
+      transitive = false,
+      resolve = (configuration: Configuration) =>
+        try configuration.getSingleFile
+        catch
+          case _: IllegalStateException =>
+            throw org.gradle.api.GradleException(s"No artifact found for $dependencyVersion")
     )
 
   private def get(
@@ -79,32 +99,27 @@ trait Installer[T] extends Dependency:
         output.info("Installer", s"Needed dependency is not installed locally and no version to install is specified: $this; installing default version: $version")
         getInternal(version)
 
-  private def install(
+  private def installFromArchive(
     dependencyVersion: DependencyVersion,
     result: T,
     gradleUserHomeDir: File,
-    project: Project,
+    archive: Option[File],
+    archiveOperations: ArchiveOperations,
+    fileSystemOperations: FileSystemOperations,
     output: Output
   ): Unit =
+    val artifact: File = archive.getOrElse(output.abort(
+      s"No distribution archive for $dependencyVersion. Configuration did not resolve it."
+    ))
     output.lifecycle("Installer", s"Installing $dependencyVersion as $result")
-
-    val artifact: File = dependencyVersion.resolve(
-      project = project,
-      transitive = false,
-      resolve = (configuration: Configuration) =>
-        try
-          configuration.getSingleFile
-        catch
-          case _: IllegalStateException =>
-            output.abort(s"No artifact found for $dependencyVersion")
-    )
     output.info("Installer", s"Resolved $dependencyVersion: $artifact")
 
     val installsInto: File = this.installsInto(gradleUserHomeDir, dependencyVersion)
     output.info("Installer", s"Unpacking $artifact into $installsInto")
 
     Files.unpack(
-      project,
+      archiveOperations,
+      fileSystemOperations,
       artifact,
       installsInto
     )

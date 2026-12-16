@@ -31,9 +31,29 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
 
   @Input def getProjectName: Property[String]
 
+  // Used only to name the binary. ProviderFactory.systemProperty keeps it a configuration-cache input.
+  @Input def getTargetOsName: Property[String]
+
   @OutputDirectory final def getNativeDirectory: File = outputDirectory
-  
-  @OutputFile final def getOutputFile: File = link.artifactPath.toFile
+
+  // Scala Native's artifact path, without loading the native toolchain.
+  // getOutputFile is called while Gradle checks outputs, before the task action installs that toolchain.
+  @OutputFile final def getOutputFile: File =
+    val osName: String = getTargetOsName.get
+    val windows: Boolean = osName.startsWith("Win")
+    val mac: Boolean = osName.startsWith("Mac")
+    val moduleName: String = s"${getProjectName.get}-${Mode(getMode).name}"
+    val application: Boolean = mainClass.isDefined || isTest
+    val name: String =
+      if application then
+        val extension: String = if windows then ".exe" else ""
+        val testSuffix: String = if isTest then "-test" else ""
+        s"$moduleName$testSuffix$extension"
+      else
+        val prefix: String = if windows then "" else "lib"
+        val extension: String = if windows then ".dll" else if mac then ".dylib" else ".so"
+        s"$prefix$moduleName$extension"
+    File(getNativeDirectory, name)
 
   override lazy val link: ScalaNativeLink = ScalaNativeLink(
     lto = LTO(getLto),
@@ -52,6 +72,7 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
     // Source-level debugging stays at NativeConfig.empty's disabled default.
     // The sources classpath is consulted only when that is enabled.
     sourcesClasspath = Seq.empty,
+    binaryPathFile = File(outputDirectory, "binary-path.txt"),
     output = output
   )
 
@@ -69,6 +90,7 @@ object ScalaNativeLinkTask:
         Optimize.convention(task.getOptimize, providers)
         Multithreading.convention(task.getMultithreading, providers)
         EmbedResources.convention(task.getEmbedResources, providers)
+        task.getTargetOsName.set(providers.systemProperty("os.name").orElse(""))
     )
     Tasks.configureEach(project, classOf[Main], (task: Main) => task.getProjectName.set(projectName))
     Tasks.configureEach(project, classOf[Test], (task: Test) => task.getProjectName.set(projectName))

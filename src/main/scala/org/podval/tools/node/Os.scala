@@ -7,14 +7,14 @@ trait Os derives CanEqual:
 
 object Os:
   private def isLinux(name: String): Boolean = name.startsWith("Lin")
-  
-  private def isAndroid: Boolean = System.getProperty("java.specification.vendor").contains("Android")
-  
+
+  // Android and Linux share the "Linux" os.name. `from` takes the vendor so a configuration-time
+  // caller can pass ProviderFactory.systemProperty instead of System.getProperty.
   case object Android extends Os:
-    override def is(name: String): Boolean = isLinux(name) && isAndroid
+    override def is(name: String): Boolean = false
 
   case object Linux extends Os:
-    override def is(name: String): Boolean = isLinux(name) && !isAndroid
+    override def is(name: String): Boolean = false
     override def hasUname: Boolean = true
 
   case object Mac extends Os:
@@ -36,8 +36,15 @@ object Os:
 
   val values: Seq[Os] = Seq(Android, Linux, Mac, Windows, Aix, FreeBSD, SunOS)
   
-  def get: Os =
-    val name: String = System.getProperty("os.name")
-    values
-      .find(_.is(name))
-      .getOrElse(throw IllegalArgumentException(s"Unsupported Operating System: $name"))
+  def get: Os = from(
+    System.getProperty("os.name"),
+    System.getProperty("java.specification.vendor")
+  )
+
+  def from(osName: String, vendor: String): Os =
+    if osName == null then throw IllegalArgumentException("Unsupported Operating System: null")
+    else if isLinux(osName) then
+      if vendor != null && vendor.contains("Android") then Android else Linux
+    else values
+      .find(_.is(osName))
+      .getOrElse(throw IllegalArgumentException(s"Unsupported Operating System: $osName"))

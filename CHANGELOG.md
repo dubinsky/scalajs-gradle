@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Configuration cache. `nodeSetup` resolves the Node distribution during configuration and does not use the project
+  while the task runs. `run` copies the link outputs instead of retaining the link task. Link and test install the
+  linker jars when they run, including when a cached configuration is reused. `idea.active` is read with
+  `ProviderFactory.systemProperty`. The test builds pass `--configuration-cache`.
+- `nodeSetup` skips `npm install` when `build/node/setup.stamp` matches the resolved Node.js version, the module
+  list, and `package.json`, and `node_modules` is present.
+  The task still resolves Node.js.
+  `clean` removes the stamp.
+  Deleting `node_modules` makes the next `nodeSetup` install again.
+  An unpinned module stays at the version the last install resolved until the stamp no longer matches.
 - Nested TestKit builds pass `-Xmx2g -XX:MaxMetaspaceSize=512m`.
   The Gradle property `org.podval.tools.test.nestedMaxHeap`, or `ORG_PODVAL_TOOLS_TEST_NESTED_MAX_HEAP`
   when that property is absent, replaces the `-Xmx` size.
@@ -16,12 +26,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `--save-exact` stores `jsdom@26.1.0` as `26.1.0`.
   The setup stamp includes both lists.
   An empty `devModules` list leaves an existing stamp unchanged.
-- `nodeSetup` skips `npm install` when `build/node/setup.stamp` matches the resolved Node.js version, the module
-  list, and `package.json`, and `node_modules` is present.
-  The task still resolves Node.js.
-  `clean` removes the stamp.
-  Deleting `node_modules` makes the next `nodeSetup` install again.
-  An unpinned module stays at the version the last install resolved until the stamp no longer matches.
 - Kotlin passes a lambda to `scalaDependency` and `pluginDependency`.
   The lambda returns the `ScalaDependency`, as the Groovy closure does.
 - Documentation and messages use plugin id `org.podval.tools.scala`.

@@ -74,6 +74,9 @@ abstract class TestTask[B <: Backend] extends Test
   // Since Gradle's Test task manipulates the test framework in its `executeTests()`,
   // best be done with this here, before `super.createTestExecuter()` is called.
   @TaskAction final override def executeTests(): Unit =
+    this match
+      case task: PluginClasspath => task.addPluginClasspath()
+      case _ => ()
     require(getTestFramework.isInstanceOf[SbtTestFramework],
       s"Only `useSbt` Gradle test framework is supported by this plugin - not $getTestFramework!")
     require(isScanForTestClasses,

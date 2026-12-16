@@ -3,7 +3,7 @@ package org.podval.tools.nonjvm
 import org.gradle.api.{Action, Project, Task}
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.gradle.api.tasks.TaskProvider
-import org.podval.tools.build.{Backend, DependencyRequirement, ScalaDependency, ScalaLibrary, Version}
+import org.podval.tools.build.{Backend, DependencyRequirement, PluginClasspath, ScalaDependency, ScalaLibrary, Version}
 import org.podval.tools.util.{Classpath, Configurations, Tasks}
 import scala.jdk.CollectionConverters.IterableHasAsScala
 
@@ -13,8 +13,7 @@ object NonJvmBackend:
     run.configure(new Action[Task]:
       override def execute(task: Task): Unit =
         task.asInstanceOf[RunTask[NonJvmBackend, LinkTask[NonJvmBackend]]]
-          .getLinkTask
-          .set(link.asInstanceOf[TaskProvider[LinkTask[NonJvmBackend]]])
+          .acceptLinkTask(link.asInstanceOf[TaskProvider[LinkTask[NonJvmBackend]]])
     )
 
 abstract class NonJvmBackend(
@@ -119,7 +118,13 @@ abstract class NonJvmBackend(
 
     ScalaCompiles.configure(project, scalaCompileParameters(projectScalaLibrary))
 
-    Classpath.addTo(Configurations.configuration(project, pluginDependenciesConfigurationName).asScala)
+    val pluginClasspath = Configurations.configuration(project, pluginDependenciesConfigurationName)
+    // Same build: configuration code may load the linker before any task runs.
+    Classpath.addTo(pluginClasspath.asScala)
+    // Cache reuse skips configuration, so the task action installs these jars again.
+    Tasks.configureEach(project, classOf[PluginClasspath], (task: PluginClasspath) =>
+      task.getPluginClasspath.from(pluginClasspath)
+    )
     projectScalaLibrary.verify(project)
 
   final override def registerTasks(project: Project): Unit =
