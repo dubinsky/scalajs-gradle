@@ -10,8 +10,8 @@ import java.io.File
 class ExtraLinkTasksTest extends AnyFlatSpec, Matchers:
   private val scala3 = ScalaBinaryVersion.Scala3WithScala3Library.scalaVersionDefault
 
-  "fullLink" should "keep its settings and feed runFull" in:
-    val blocks = readmeBlocks("tasks.register('fullLink'")
+  "linkFull" should "keep its settings and feed runFull" in:
+    val blocks = readmeBlocks("tasks.register('linkFull'")
     blocks should have size 2
     blocks.foreach(checkFullLink)
 
@@ -29,8 +29,8 @@ class ExtraLinkTasksTest extends AnyFlatSpec, Matchers:
     val backend = backendOf(block)
     val output = project(s"full-$backend", backend, Seq(block, fullReport(backend))).build("report")
     output should cacheStored
-    words(output, "FULL_LINK_DEPS") should contain("classes")
-    words(output, "RUN_FULL_DEPS") should contain("fullLink")
+    words(output, "LINK_FULL_DEPS") should contain("classes")
+    words(output, "RUN_FULL_DEPS") should contain("linkFull")
     val (label, value) = if backend == "js" then ("OPTIMIZATION", "Full") else ("MODE", "release-full")
     words(output, label) should contain(value)
 
@@ -88,8 +88,8 @@ class ExtraLinkTasksTest extends AnyFlatSpec, Matchers:
        |}
        |tasks.register('report')
        |afterEvaluate {
-       |  def linked = tasks.named('fullLink').get()
-       |  def fullDeps = dependencyNames('fullLink').toString()
+       |  def linked = tasks.named('linkFull').get()
+       |  def fullDeps = dependencyNames('linkFull').toString()
        |  def setting = linked.$property.get().toString()
        |  def runDeps = dependencyNames('runFull').toString()
        |  tasks.named('report').configure {
@@ -97,7 +97,7 @@ class ExtraLinkTasksTest extends AnyFlatSpec, Matchers:
        |    def capturedSetting = setting
        |    def capturedRunDeps = runDeps
        |    doLast {
-       |      println('FULL_LINK_DEPS ' + capturedFullDeps)
+       |      println('LINK_FULL_DEPS ' + capturedFullDeps)
        |      println('$label ' + capturedSetting)
        |      println('RUN_FULL_DEPS ' + capturedRunDeps)
        |    }
