@@ -1,0 +1,160 @@
+package org.podval.tools.nonjvm
+
+import org.podval.tools.build.{Backend, ScalaBinaryVersion}
+import org.podval.tools.test.testproject.{Fragments, TestProject}
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class LinkerOptionsTest extends AnyFlatSpec, Matchers:
+  private val scala3 = ScalaBinaryVersion.Scala3WithScala3Library.scalaVersionDefault
+
+  "Scala.js link" should "default the new options and derive Full from optimization" in:
+    val project = write("js-defaults", "js", Seq(jsReport))
+    val defaults = project.build("report")
+    defaults should cacheStored
+    defaults should include("OPTIMIZATION Fast")
+    defaults should include("MODULE_KIND NoModule")
+    defaults should include("PRETTY_PRINT false")
+    defaults should include("SOURCE_MAP true")
+    defaults should include("CHECK_IR false")
+    defaults should include("MINIFY false")
+    defaults should include("PRODUCTION_MODE false")
+    defaults should include("JS_HEADER ")
+    defaults should include("SMALL_MODULES_FOR ")
+
+    val full = project.buildWithEnvironment(
+      Map("SCALAJS_MODULE_KIND" -> "ESModule", "SCALAJS_PRETTY_PRINT" -> "true"),
+      "report",
+      "-Porg.podval.tools.scalajs.optimization=Full",
+      "-Porg.podval.tools.scalajs.moduleKind=NoModule",
+      "-Porg.podval.tools.scalajs.smallModulesFor=a.b, c.d"
+    )
+    full should include("OPTIMIZATION Full")
+    full should include("MODULE_KIND NoModule")
+    full should include("PRETTY_PRINT true")
+    full should include("CHECK_IR true")
+    full should include("MINIFY true")
+    full should include("PRODUCTION_MODE true")
+    full should include("SMALL_MODULES_FOR a.b,c.d")
+
+  it should "let a task value win over a Gradle property" in:
+    val project = write("js-task-wins", "js", Seq(taskWins, jsReport))
+    val output = project.build(
+      "report",
+      "-Porg.podval.tools.scalajs.optimization=Full",
+      "-Porg.podval.tools.scalajs.moduleKind=ESModule",
+      "-Porg.podval.tools.scalajs.minify=true"
+    )
+    output should include("MODULE_KIND CommonJSModule")
+    output should include("MINIFY false")
+    output should include("CHECK_IR true")
+    output should include("PRODUCTION_MODE true")
+    output should include("JS_HEADER // header\\n")
+
+  it should "reject an illegal optimization name" in:
+    val project = write("js-invalid", "js", Seq(jsReport))
+    project.buildAndFail("report", "-Porg.podval.tools.scalajs.optimization=Nope") should
+      include("Invalid Optimization 'Nope'")
+
+  "Scala Native link" should "default optimize to true and name a static library" in:
+    val project = write("native-defaults", "native", Seq(nativeReport))
+    val defaults = project.build("report")
+    defaults should cacheStored
+    defaults should include("OPTIMIZE true")
+    defaults should include("BUILD_TARGET library-dynamic")
+    defaults should include("SANITIZER none")
+    defaults should include("SOURCE_LEVEL_DEBUGGING false")
+    defaults should include("SOURCE_DIRS 0")
+    defaults should include("TEST_BUILD_TARGET application")
+    defaults should include("OUTPUT libnative-defaults-debug.so")
+
+    val selected = project.build(
+      "report",
+      "-Porg.podval.tools.scalanative.buildTarget=library-static",
+      "-Porg.podval.tools.scalanative.optimize=false",
+      "-Porg.podval.tools.scalanative.sanitizer=address",
+      "-Porg.podval.tools.scalanative.sourceLevelDebugging=true",
+      "-Porg.podval.tools.scalanative.compileOptions=-DFOO=1,-O2"
+    )
+    selected should include("OPTIMIZE false")
+    selected should include("BUILD_TARGET library-static")
+    selected should include("SANITIZER address")
+    selected should include("SOURCE_LEVEL_DEBUGGING true")
+    selected should include("COMPILE_OPTIONS -DFOO=1,-O2")
+    selected should include("OUTPUT libnative-defaults-debug.a")
+    selected should not include "SOURCE_DIRS 0"
+
+  it should "reject an illegal build target" in:
+    val project = write("native-invalid", "native", Seq(nativeReport))
+    project.buildAndFail("report", "-Porg.podval.tools.scalanative.buildTarget=shared") should
+      include("Invalid BuildTarget 'shared'")
+
+  private def cacheStored =
+    include("Configuration cache entry stored") or include("Reusing configuration cache")
+
+  private def write(caseName: String, backend: String, fragments: Seq[String]): TestProject =
+    val testProject: TestProject = TestProject(Seq("linker-options", caseName))
+    val writer = testProject.writer(None)
+    writer.writeSettings(Seq(
+      Fragments.settingsManagement,
+      Fragments.rootProjectName(caseName),
+      Fragments.includeScalaJsPluginBuild
+    ))
+    writer.writeProperties(Seq(Backend.property -> backend))
+    writer.writeBuild(Seq(
+      Fragments.applyScalaJsPlugin,
+      Fragments.scalaVersion(scala3)
+    ) ++ fragments)
+    testProject
+
+  private def taskWins: String =
+    """link {
+      |  moduleKind = 'CommonJSModule'
+      |  minify = false
+      |  jsHeader = "// header\n"
+      |}
+      |""".stripMargin
+
+  private def jsReport: String =
+    """tasks.register('report')
+      |afterEvaluate {
+      |  def linked = tasks.named('link').get()
+      |  def text = [
+      |    'OPTIMIZATION ' + linked.optimization.get(),
+      |    'MODULE_KIND ' + linked.moduleKind.get(),
+      |    'PRETTY_PRINT ' + linked.prettyPrint.get(),
+      |    'SOURCE_MAP ' + linked.sourceMap.get(),
+      |    'CHECK_IR ' + linked.checkIR.get(),
+      |    'MINIFY ' + linked.minify.get(),
+      |    'PRODUCTION_MODE ' + linked.productionMode.get(),
+      |    'JS_HEADER ' + linked.jsHeader.get().replace('\n', '\\n'),
+      |    'SMALL_MODULES_FOR ' + linked.smallModulesFor.get().join(',')
+      |  ].join('\n').toString()
+      |  tasks.named('report').configure {
+      |    def captured = text
+      |    doLast { println(captured) }
+      |  }
+      |}
+      |""".stripMargin
+
+  private def nativeReport: String =
+    """tasks.register('report')
+      |afterEvaluate {
+      |  def linked = tasks.named('link').get()
+      |  def testLinked = tasks.named('linkTest').get()
+      |  def text = [
+      |    'OPTIMIZE ' + linked.optimize.get(),
+      |    'BUILD_TARGET ' + linked.buildTarget.get(),
+      |    'SANITIZER ' + linked.sanitizer.get(),
+      |    'SOURCE_LEVEL_DEBUGGING ' + linked.sourceLevelDebugging.get(),
+      |    'SOURCE_DIRS ' + linked.sourceDirectories.files.size(),
+      |    'COMPILE_OPTIONS ' + linked.compileOptions.get().join(','),
+      |    'OUTPUT ' + linked.outputFile.name,
+      |    'TEST_BUILD_TARGET ' + testLinked.buildTarget.get()
+      |  ].join('\n').toString()
+      |  tasks.named('report').configure {
+      |    def captured = text
+      |    doLast { println(captured) }
+      |  }
+      |}
+      |""".stripMargin

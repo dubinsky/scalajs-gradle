@@ -1,12 +1,14 @@
 package org.podval.tools.scalanative
 
 import org.gradle.api.Project
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.provider.{ListProperty, Property}
-import org.gradle.api.tasks.{CacheableTask, Input, Optional, OutputDirectory, OutputFile}
-import org.podval.tools.nonjvm.LinkTask
-import org.podval.tools.util.Tasks
+import org.gradle.api.tasks.{CacheableTask, Input, InputFiles, Optional, OutputDirectory, OutputFile, PathSensitive, PathSensitivity}
+import org.podval.tools.nonjvm.{LinkTask, Named}
+import org.podval.tools.util.{Configurations, Tasks}
 import java.io.File
-import scala.jdk.CollectionConverters.{ListHasAsScala, SeqHasAsJava}
+import java.util.Collections
+import scala.jdk.CollectionConverters.{ListHasAsScala, SeqHasAsJava, SetHasAsScala}
 
 trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   protected def mainClass: Option[String]
@@ -22,6 +24,18 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   @Input def getMultithreading: Property[String]
 
   @Input def getEmbedResources: Property[Boolean]
+
+  @Input def getBuildTarget: Property[String]
+
+  @Input def getSanitizer: Property[String]
+
+  @Input def getSourceLevelDebugging: Property[Boolean]
+
+  // Filled only when source-level debugging is on, so a debug-off link does not
+  // take the source directories as a cache input.
+  @InputFiles
+  @PathSensitive(PathSensitivity.RELATIVE)
+  def getSourceDirectories: ConfigurableFileCollection
 
   @Input def getCompileOptions: ListProperty[String]
   getCompileOptions.convention(List.empty.asJava)
@@ -40,20 +54,16 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   // getOutputFile is called while Gradle checks outputs, before the task action installs that toolchain.
   @OutputFile final def getOutputFile: File =
     val osName: String = getTargetOsName.get
-    val windows: Boolean = osName.startsWith("Win")
-    val mac: Boolean = osName.startsWith("Mac")
-    val moduleName: String = s"${getProjectName.get}-${Mode(getMode).name}"
-    val application: Boolean = mainClass.isDefined || isTest
-    val name: String =
-      if application then
-        val extension: String = if windows then ".exe" else ""
-        val testSuffix: String = if isTest then "-test" else ""
-        s"$moduleName$testSuffix$extension"
-      else
-        val prefix: String = if windows then "" else "lib"
-        val extension: String = if windows then ".dll" else if mac then ".dylib" else ".so"
-        s"$prefix$moduleName$extension"
-    File(getNativeDirectory, name)
+    File(
+      getNativeDirectory,
+      ScalaNativeLinkTask.outputFileName(
+        projectName = getProjectName.get,
+        modeName = Mode(getMode).name,
+        buildTarget = BuildTarget(getBuildTarget),
+        isTest = isTest,
+        osName = osName
+      )
+    )
 
   override lazy val link: ScalaNativeLink = ScalaNativeLink(
     lto = LTO(getLto),
@@ -62,6 +72,9 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
     mode = Mode(getMode),
     multithreading = Multithreading(getMultithreading),
     embedResources = EmbedResources(getEmbedResources),
+    buildTarget = BuildTarget(getBuildTarget),
+    sanitizer = Sanitizer(getSanitizer),
+    sourceLevelDebugging = SourceLevelDebugging(getSourceLevelDebugging),
     compileOptions = getCompileOptions.get.asScala.toList,
     linkingOptions = getLinkingOptions.get.asScala.toList,
     baseDir = getNativeDirectory.toPath,
@@ -69,14 +82,37 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
     mainClass = mainClass,
     isTest = isTest,
     classpath = runtimeClasspath.map(_.toPath),
-    // Source-level debugging stays at NativeConfig.empty's disabled default.
-    // The sources classpath is consulted only when that is enabled.
-    sourcesClasspath = Seq.empty,
+    sourcesClasspath = getSourceDirectories.getFiles.asScala.toSeq.map(_.toPath),
     binaryPathFile = File(outputDirectory, "binary-path.txt"),
     output = output
   )
 
 object ScalaNativeLinkTask:
+  // Matches Config.artifactName in Scala Native 0.5.13. baseName is the module name.
+  def outputFileName(
+    projectName: String,
+    modeName: String,
+    buildTarget: BuildTarget,
+    isTest: Boolean,
+    osName: String
+  ): String =
+    val windows: Boolean = osName.startsWith("Win")
+    val mac: Boolean = osName.startsWith("Mac")
+    val moduleName: String = s"$projectName-$modeName"
+    val testSuffix: String = if isTest then "-test" else ""
+    buildTarget match
+      case BuildTarget.Application =>
+        val extension: String = if windows then ".exe" else ""
+        s"$moduleName$testSuffix$extension"
+      case BuildTarget.LibraryDynamic =>
+        val prefix: String = if windows then "" else "lib"
+        val extension: String = if windows then ".dll" else if mac then ".dylib" else ".so"
+        s"$prefix$moduleName$testSuffix$extension"
+      case BuildTarget.LibraryStatic =>
+        val prefix: String = if windows then "" else "lib"
+        val extension: String = if windows then ".lib" else ".a"
+        s"$prefix$moduleName$testSuffix$extension"
+
   def configureTasks(project: Project): Unit =
     val projectName: String = project.getName
     val providers = project.getProviders
@@ -90,10 +126,52 @@ object ScalaNativeLinkTask:
         Optimize.convention(task.getOptimize, providers)
         Multithreading.convention(task.getMultithreading, providers)
         EmbedResources.convention(task.getEmbedResources, providers)
+        Sanitizer.convention(task.getSanitizer, providers)
+        SourceLevelDebugging.convention(task.getSourceLevelDebugging, providers)
+        Named.listConvention(
+          task.getCompileOptions,
+          providers,
+          gradlePropertyName = "org.podval.tools.scalanative.compileOptions",
+          envKey = None
+        )
+        Named.listConvention(
+          task.getLinkingOptions,
+          providers,
+          gradlePropertyName = "org.podval.tools.scalanative.linkingOptions",
+          envKey = None
+        )
         task.getTargetOsName.set(providers.systemProperty("os.name").orElse(""))
+        val sourceSet = Configurations.sourceSet(project, task.isTest)
+        val resources = sourceSet.getResources.getSrcDirs.asScala.toSet
+        val languageDirs: java.util.List[File] =
+          (sourceSet.getAllSource.getSrcDirs.asScala.toSet -- resources).toList.asJava
+        val enabled: Boolean = task.getSourceLevelDebugging.get()
+        task.getSourceDirectories.setFrom(if enabled then languageDirs else Collections.emptyList[File]())
     )
     Tasks.configureEach(project, classOf[Main], (task: Main) => task.getProjectName.set(projectName))
     Tasks.configureEach(project, classOf[Test], (task: Test) => task.getProjectName.set(projectName))
+    // The build script sets mainClass after the plugin's configureEach action.
+    // Read it after the script. convention stores a plain value, and a Gradle property still wins.
+    project.afterEvaluate((_: Project) =>
+      val evaluatedProviders = project.getProviders
+      Tasks.configureEach(
+        project,
+        classOf[ScalaNativeLinkTask],
+        (task: ScalaNativeLinkTask) =>
+          BuildTarget.convention(
+            task.getBuildTarget,
+            evaluatedProviders,
+            evaluatedProviders.provider(() => inferredBuildTargetName(task))
+          )
+      )
+    )
+
+  private def inferredBuildTargetName(task: ScalaNativeLinkTask): String = task match
+    case main: Main =>
+      if Option(main.getMainClass.getOrNull).isDefined then BuildTarget.Application.name
+      else BuildTarget.LibraryDynamic.name
+    case _ =>
+      BuildTarget.Application.name
 
   @CacheableTask
   abstract class Main extends LinkTask.Main[ScalaNativeBackend.type] with ScalaNativeLinkTask:

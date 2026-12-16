@@ -1,9 +1,9 @@
 package org.podval.tools.scalajs
 
 import org.gradle.api.{NamedDomainObjectContainer, Project}
-import org.gradle.api.provider.{ListProperty, Property}
-import org.gradle.api.tasks.{CacheableTask, Input, Nested, Optional, OutputDirectory, OutputFile}
-import org.podval.tools.nonjvm.LinkTask
+import org.gradle.api.provider.{ListProperty, Property, Provider}
+import org.gradle.api.tasks.{CacheableTask, Input, Nested, OutputDirectory, OutputFile}
+import org.podval.tools.nonjvm.{LinkTask, Named}
 import org.podval.tools.util.Tasks
 import java.io.File
 import scala.jdk.CollectionConverters.{ListHasAsScala, SeqHasAsJava, SetHasAsScala}
@@ -11,7 +11,15 @@ import scala.jdk.CollectionConverters.{ListHasAsScala, SeqHasAsJava, SetHasAsSca
 trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
   def moduleInitializers: Option[Seq[ModuleInitializer]]
 
-  @Input @Optional def getPrettyPrint: Property[Boolean]
+  @Input def getPrettyPrint: Property[Boolean]
+
+  @Input def getSourceMap: Property[Boolean]
+
+  @Input def getCheckIR: Property[Boolean]
+
+  @Input def getJsHeader: Property[String]
+
+  @Input def getProductionMode: Property[Boolean]
 
   @Input def getModuleKind: Property[String]
 
@@ -46,11 +54,15 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
       moduleSplitStyle = ModuleSplitStyle(getModuleSplitStyle),
       esVersion = ESVersion(getEsVersion),
       smallModulesFor = getSmallModulesFor.get.asScala.toList,
-      minify = Minify(getMinify)
+      minify = Minify(getMinify),
+      sourceMap = SourceMap(getSourceMap),
+      checkIR = CheckIR(getCheckIR),
+      jsHeader = getJsHeader.get,
+      productionMode = ProductionMode(getProductionMode)
     ),
     moduleInitializers = moduleInitializers,
     isTest = isTest,
-    prettyPrint = getPrettyPrint.getOrElse(false),
+    prettyPrint = PrettyPrint(getPrettyPrint),
     runtimeClasspath = runtimeClasspath,
     output = output
   )
@@ -67,8 +79,21 @@ object ScalaJSLinkTask:
         Optimization.convention(task.getOptimization, providers)
         UseWebAssembly.convention(task.getUseWebAssembly, providers)
         UseJSPI.convention(task.getUseJSPI, providers)
-        Minify.convention(task.getMinify, providers)
         ESVersion.convention(task.getEsVersion, providers)
+        PrettyPrint.convention(task.getPrettyPrint, providers)
+        SourceMap.convention(task.getSourceMap, providers)
+        JsHeader.convention(task.getJsHeader, providers)
+        val full: Provider[java.lang.Boolean] =
+          task.getOptimization.map(name => java.lang.Boolean.valueOf(name == Optimization.Full.name))
+        CheckIR.convention(task.getCheckIR, providers, full)
+        ProductionMode.convention(task.getProductionMode, providers, full)
+        Minify.convention(task.getMinify, providers, full)
+        Named.listConvention(
+          task.getSmallModulesFor,
+          providers,
+          gradlePropertyName = "org.podval.tools.scalajs.smallModulesFor",
+          envKey = Some("SCALAJS_SMALL_MODULES_FOR")
+        )
     )
 
   @CacheableTask

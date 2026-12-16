@@ -5,6 +5,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Scala.js `optimization = 'Full'` no longer runs the Closure Compiler.
+  It uses `Semantics.Defaults.optimized`.
+  `minify`, `checkIR`, and `productionMode` default to true for `Full`.
+  A value set on the task, a Gradle property, or a `SCALAJS_*` variable still wins.
+  `link` and `testLink` take `sourceMap` (default `true`), `checkIR`, `jsHeader` (default empty), and `productionMode`.
+  `prettyPrint` has a convention of `false`.
+- Scala.js linker options can be set with `-Porg.podval.tools.scalajs.<name>` or a `SCALAJS_*` environment variable.
+  The task property wins, then the Gradle property, then the environment variable, then the default.
+- Scala Native `optimize` defaults to `true`.
+  `link` and `testLink` take `sourceLevelDebugging` (default `false`), `buildTarget`
+  (`application`, `library-dynamic`, `library-static`), and `sanitizer`
+  (`none`, `address`, `thread`, `undefined`, default `none`).
+  `buildTarget` defaults to `application` when the task is a test or `mainClass` is set, and to `library-dynamic`
+  otherwise.
+  A static library is named with `.a`, or `.lib` on Windows.
+  When `sourceLevelDebugging` is true, the link passes the task's source directories and
+  `SourceLevelDebuggingConfig.enabled`.
+- Scala Native linker options can be set with `-Porg.podval.tools.scalanative.<name>`.
+  `SCALANATIVE_MODE`, `SCALANATIVE_LTO`, `SCALANATIVE_GC`, and `SCALANATIVE_OPTIMIZE` still apply.
+  The task property wins, then the Gradle property, then one of those environment variables, then the default.
 - Vite bundles Scala.js output with the existing tasks.
   `link` with `moduleKind = 'ESModule'` writes `main.js` in `link.JSDirectory` (`build/tmp/link/js` for the task named `link`).
   `node.devModules` installs Vite.

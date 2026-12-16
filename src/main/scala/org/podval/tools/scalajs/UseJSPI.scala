@@ -4,5 +4,6 @@ import org.podval.tools.nonjvm.Named
 
 object UseJSPI extends Named.BooleanCompanion(
   "UseJSPI",
-  Some("SCALAJS_USE_JSPI")
+  key = Some("SCALAJS_USE_JSPI"),
+  gradlePropertyName = Some("org.podval.tools.scalajs.useJSPI")
 )

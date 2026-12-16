@@ -888,24 +888,30 @@ link {
   esVersion        = '2015'          // one of '2015'..'2026'
   smallModulesFor  = []              // list of packages; relevant only when moduleSplitStyle = 'SmallModulesFor'
   prettyPrint      = false
+  sourceMap        = true
+  checkIR          = false           // true when optimization is 'Full', unless set
+  jsHeader         = ''              // empty, or a JS comment that ends with a UNIX newline
+  productionMode   = false           // true when optimization is 'Full', unless set
   useWebAssembly   = false           // emit WebAssembly (see below for constraints)
   useJSPI          = false           // enable js.async / js.await (needs a JSPI-capable JS engine)
-  minify           = false
+  minify           = false           // true when optimization is 'Full', unless set
 }
 ----
 
 Setting `optimization` to `Full` enables:
 
-- `Semantics.optimized`
-- `checkIR`
-- the Closure Compiler, unless `moduleKind` is `ESModule` (Closure does not support ES modules, and Scala.js has
-  deprecated this use).
+- `Semantics.Defaults.optimized`
+- `checkIR` (the default; a value set on the task, a Gradle property, or `SCALAJS_CHECK_IR` wins)
+- `minify` (the same precedence)
+- `productionMode` (the same precedence)
+
+`productionMode` is applied with `withProductionMode` after that semantics value.
+`Full` with `productionMode = false` keeps the optimized checks and turns only that flag off.
+The Closure Compiler is not run.
 
 `minify` maps to Scala.js `withMinify`.
-It stays off unless the build sets it, and it does not replace Closure.
 `link` and `testLink` take the same property.
-When Closure runs, Scala.js does not apply `minify`.
-When WebAssembly is off and Closure is off, `minify` is the JS minifier.
+When WebAssembly is off, `minify` is the JS minifier.
 When `useWebAssembly` is true, `minify` only turns Wasm debug info off.
 
 [source,groovy]
@@ -920,7 +926,16 @@ When `useWebAssembly = true`, the following are required (see https://www.scala-
 - `moduleKind = 'ESModule'` - `moduleSplitStyle = 'FewestModules'` - `esVersion` of at least `'2022'`
 
 `useJSPI` enables Scala.js JSPI (`js.async` / `js.await`) and needs a JS engine that supports JSPI.
-Environment variables `SCALAJS_USE_WEBASSEMBLY` and `SCALAJS_USE_JSPI` can override the defaults.
+
+A value set on the task wins.
+Otherwise `-Porg.podval.tools.scalajs.<name>` wins over the environment variable, which wins over the default.
+`<name>` is the property name (`optimization`, `prettyPrint`, `smallModulesFor`).
+An empty string is unset.
+`smallModulesFor` is split on commas.
+The environment variables are `SCALAJS_OPTIMIZATION`, `SCALAJS_MODULE_KIND`, `SCALAJS_MODULE_SPLIT_STYLE`,
+`SCALAJS_ES_VERSION`, `SCALAJS_SMALL_MODULES_FOR`, `SCALAJS_PRETTY_PRINT`, `SCALAJS_SOURCE_MAP`, `SCALAJS_CHECK_IR`,
+`SCALAJS_JS_HEADER`, `SCALAJS_PRODUCTION_MODE`, `SCALAJS_USE_WEBASSEMBLY`, `SCALAJS_USE_JSPI`, and `SCALAJS_MINIFY`.
+Boolean values are `true` or `false`.
 
 For `ScalaJSLinkTask.Main` tasks, a list of module initializers may also be configured:
 
@@ -1292,30 +1307,43 @@ Configurable properties with their defaults are:
 [source,groovy]
 ----
 link {
-  mode             = 'debug'   // one of: 'debug', 'release-fast', 'release-size', 'release-full'
-  lto              = 'none'    // one of: 'none', 'thin', 'full'
-  gc               = 'immix'   // one of: 'none', 'boehm', 'immix', 'commix'
-  optimize         = false
-  multithreading   = 'detect'  // one of: 'detect', 'true', 'false'
-  embedResources   = false
-  compileOptions   = []        // appended after Discover.compileOptions()
-  linkingOptions   = []        // appended after Discover.linkingOptions()
+  mode                  = 'debug'   // one of: 'debug', 'release-fast', 'release-size', 'release-full'
+  lto                   = 'none'    // one of: 'none', 'thin', 'full'
+  gc                    = 'immix'   // one of: 'none', 'boehm', 'immix', 'commix'
+  optimize              = true
+  multithreading        = 'detect'  // one of: 'detect', 'true', 'false'
+  embedResources        = false
+  buildTarget           = 'library-dynamic' // or 'application' when this is a test or mainClass is set
+  sanitizer             = 'none'    // one of: 'none', 'address', 'thread', 'undefined'
+  sourceLevelDebugging  = false
+  compileOptions        = []        // appended after Discover.compileOptions()
+  linkingOptions        = []        // appended after Discover.linkingOptions()
 }
 ----
 
-If not set explicitly, `mode`, `lto`, `gc`, and `optimize` are set from the environment variables:
+`buildTarget` defaults to `application` when the task is a test or `mainClass` is set, and to `library-dynamic`
+otherwise.
+`library-static` writes `lib<project>-<mode>.a`, or `<project>-<mode>.lib` on Windows.
+`library-dynamic` writes `lib<project>-<mode>.so`, `.dylib` on macOS, or `.dll` on Windows.
+A test adds `-test` before the extension.
+`sourceLevelDebugging` passes `SourceLevelDebuggingConfig.enabled` and the task's Scala and Java source directories.
+Those directories are a task input only when the flag is true.
 
-- mode - `SCALANATIVE_MODE` - lto - `SCALANATIVE_LTO` - gc - `SCALANATIVE_GC` - optimize - `SCALANATIVE_OPTIMIZE`
-
-`multithreading` has no environment variable, unlike mode, lto, gc, and optimize.
+A value set on the task wins.
+Otherwise `-Porg.podval.tools.scalanative.<name>` wins over an environment variable, which wins over the default.
+Environment variables stay `SCALANATIVE_MODE`, `SCALANATIVE_LTO`, `SCALANATIVE_GC`, and `SCALANATIVE_OPTIMIZE`.
+`multithreading`, `embedResources`, `buildTarget`, `sanitizer`, `sourceLevelDebugging`, `compileOptions`, and
+`linkingOptions` have no environment variable.
+`compileOptions` and `linkingOptions` from a Gradle property are split on commas.
+An argument that itself contains a comma is set on the task.
+One element of the task list is one clang or linker argument.
+The plugin does not split that element.
 `detect` is the toolchain's detect behavior, not always on.
 `false` can fail the link for code that needs threads.
 `embedResources` stays false unless the build sets it.
 `compileOptions` and `linkingOptions` are extra arguments, not a replacement.
 They are appended after the options Scala Native discovers.
 `SCALANATIVE_COMPILE_OPTIONS` and `SCALANATIVE_LINKING_OPTIONS` still apply and are still not Gradle inputs.
-One element is one clang or linker argument.
-The plugin does not split it.
 
 [source,groovy]
 ----

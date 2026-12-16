@@ -12,7 +12,11 @@ final class LinkerSettings(
   val moduleSplitStyle: ModuleSplitStyle,
   val esVersion: ESVersion,
   val smallModulesFor: List[String],
-  val minify: Boolean
+  val minify: Boolean,
+  val sourceMap: Boolean,
+  val checkIR: Boolean,
+  val jsHeader: String,
+  val productionMode: Boolean
 ):
   if moduleKind == ModuleKind.NoModule && moduleSplitStyle != ModuleSplitStyle.FewestModules then
     invalid("`moduleKind = 'NoModule'` requires `moduleSplitStyle = 'FewestModules'`")
