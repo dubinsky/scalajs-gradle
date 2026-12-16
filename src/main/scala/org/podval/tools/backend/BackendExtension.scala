@@ -1,7 +1,7 @@
 package org.podval.tools.backend
 
 import groovy.lang.Closure
-import org.gradle.api.Project
+import org.gradle.api.{Project, Transformer}
 import org.gradle.api.provider.Property
 import org.podval.tools.build.{Artifact, Backend, DependencyVersion, ScalaDependency, ScalaLibrary,
   TestFramework, Version}
@@ -76,23 +76,54 @@ abstract class BackendExtension @Inject(
   final def scalaDependency(group: String, artifact: String, version: String): String =
     scalaDependency(group, artifact, version, BackendExtension.idConfigure)
 
-  final def scalaDependency(group: String, artifact: String, version: String, configure: BackendExtension.Configure): String =
-    withVersion(group, artifact, version, identity, configure, getScalaLibrary).dependencyNotation
+  final def scalaDependency(
+    group: String,
+    artifact: String,
+    version: String,
+    configure: BackendExtension.Configure
+  ): String =
+    withVersion(group, artifact, version, identity, closureResult(configure), getScalaLibrary).dependencyNotation
+
+  // The callback returns the dependency it wants versioned.
+  // Transformer keeps that value. Action would discard it.
+  final def scalaDependency(
+    group: String,
+    artifact: String,
+    version: String,
+    configure: Transformer[ScalaDependency, ScalaDependency]
+  ): String =
+    withVersion(group, artifact, version, identity, configure.transform, getScalaLibrary).dependencyNotation
 
   final def pluginDependency(group: String, artifact: String, version: String): String =
     pluginDependency(group, artifact, version, BackendExtension.idConfigure)
 
-  final def pluginDependency(group: String, artifact: String, version: String, configure: BackendExtension.Configure): String =
-    withVersion(group, artifact, version, _.jvm, configure, getPluginScalaLibrary).dependencyNotation
+  final def pluginDependency(
+    group: String,
+    artifact: String,
+    version: String,
+    configure: BackendExtension.Configure
+  ): String =
+    withVersion(group, artifact, version, _.jvm, closureResult(configure), getPluginScalaLibrary).dependencyNotation
+
+  final def pluginDependency(
+    group: String,
+    artifact: String,
+    version: String,
+    configure: Transformer[ScalaDependency, ScalaDependency]
+  ): String =
+    withVersion(group, artifact, version, _.jvm, configure.transform, getPluginScalaLibrary).dependencyNotation
+
+  private def closureResult(configure: BackendExtension.Configure): ScalaDependency => ScalaDependency =
+    (dependency: ScalaDependency) => configure.call(dependency)
 
   private def withVersion(
     group: String,
     artifact: String,
     version: String,
     transform: ScalaDependency => ScalaDependency,
-    configure: BackendExtension.Configure,
+    configure: ScalaDependency => ScalaDependency,
     scalaLibrary: ScalaLibrary
-  ): DependencyVersion = configure.call(
+  ): DependencyVersion = configure(
     transform(
       ScalaDependency(
         backend = getBackend,

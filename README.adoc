@@ -461,25 +461,21 @@ dependencies {
 }
 ----
 
-`scalaDependency`'s transformer is a Groovy `Closure`, so a Kotlin lambda does not match it.
-The three-argument method above is the one to call from Kotlin.
-When a transformer is required, pass a `KotlinClosure1` that returns the `ScalaDependency`:
+A Kotlin lambda is the transformer.
+It returns the `ScalaDependency`:
 
 [source,kotlin,subs="+attributes"]
 ----
-import org.gradle.kotlin.dsl.KotlinClosure1
-import org.podval.tools.build.ScalaDependency
-
 scalaBackend.scalaDependency(
   "org.scala-js",
   "scalajs-library",
-  "{version-scalajs}",
-  KotlinClosure1<ScalaDependency, ScalaDependency>({ it.scala2().jvm() })
-)
+  "{version-scalajs}"
+) { it.scala2().jvm() }
 ----
 
 The plugin already adds that library dependency.
-The closure form is for a dependency you declare yourself.
+The lambda is for a dependency you declare yourself.
+`pluginDependency` takes the same transformer.
 
 [source,kotlin,subs="+attributes"]
 ----
