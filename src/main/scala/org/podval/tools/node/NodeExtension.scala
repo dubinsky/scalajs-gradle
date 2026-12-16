@@ -1,11 +1,12 @@
 package org.podval.tools.node
 
 import org.gradle.api.Project
+import org.gradle.api.execution.TaskExecutionGraph
 import org.gradle.api.provider.{ListProperty, Property}
 import org.gradle.api.tasks.TaskProvider
 import org.podval.tools.build.Version
 import org.podval.tools.util.{Extensions, Projects, Tasks}
-import scala.jdk.CollectionConverters.SeqHasAsJava
+import scala.jdk.CollectionConverters.{IterableHasAsScala, SeqHasAsJava}
 import java.io.File
 import javax.inject.Inject
 
@@ -60,12 +61,17 @@ abstract class NodeExtension @Inject(project: Project):
   register("npm" , classOf[NodeTask.NpmRunTask ])
 
   // The extension properties are the convention. A value set on the task wins.
+  setup.configure((task: NodeSetupTask) => task.getModules.convention(getModules))
   setup.configure: (task: NodeSetupTask) =>
     task.getDevModules.convention(getDevModules)
 
-  // The distribution archive is resolved when nodeSetup is realized, so the task action does not use the project.
-  // Version is parsed again when nodeSetup, run, or test executes.
-  setup.configure((task: NodeSetupTask) =>
-    task.getModules.convention(getModules)
-    NodeInstaller.wireDistribution(project, Version(task.getVersion), task.getDistributionArchive)
+  // After every configure action, including `nodeSetup { version = "..." }`.
+  // The task action still does not use the project.
+  project.getGradle.getTaskGraph.whenReady((graph: TaskExecutionGraph) =>
+    graph.getAllTasks.asScala
+      .find(task => (task.getProject eq project) && task.getName == "nodeSetup")
+      .foreach(task =>
+        val setupTask: NodeSetupTask = task.asInstanceOf[NodeSetupTask]
+        NodeInstaller.wireDistribution(project, Version(setupTask.getVersion), setupTask.getDistributionArchive)
+      )
   )

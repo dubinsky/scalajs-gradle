@@ -167,7 +167,7 @@ class ArtifactSuffixTest extends AnyFlatSpec, Matchers, TableDrivenPropertyCheck
     val flags: String =
       """tasks.register('flags')
         |afterEvaluate {
-        |  def text = "FLAGS jvm=${scalaBackend.jvm} js=${scalaBackend.js} native=${scalaBackend.native}"
+        |  def text = "FLAGS jvm=${scalaBackend.jvm} js=${scalaBackend.js} native=${scalaBackend.native}".toString()
         |  tasks.named('flags').configure {
         |    def captured = text
         |    doLast { println(captured) }

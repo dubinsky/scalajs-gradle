@@ -12,6 +12,16 @@ class ScalaSettingsPluginTest extends AnyFlatSpec, Matchers:
   private val linkTask: String = "link - Links Scala.js code."
   private val scala3 = ScalaBinaryVersion.Scala3WithScala3Library.scalaVersionDefault
 
+  "nodeSetup.version" should "select the distribution" in:
+    val testProject: TestProject = project(caseName = "node-setup-version", backend = Some("js"))
+    val buildFile: File = File(testProject.projectDir, "build.gradle")
+    org.podval.tools.util.Files.write(
+      buildFile,
+      org.podval.tools.util.Files.read(buildFile).mkString("\n") + "\nnodeSetup { version = '26.13.1' }\n"
+    )
+    // --info shows the resolution line. A later run does not repeat the lifecycle "Setting up" line.
+    testProject.build("nodeSetup", "--info") should include("26.13.1")
+
   "configuration cache" should "configure and run nodeSetup" in:
     // includeBuild of this project changes the plugin jar input, so a second run may store a new entry
     // instead of reusing the first one. Either line means the run used the configuration cache.
