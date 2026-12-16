@@ -12,7 +12,7 @@ abstract class Build[L](output: Output):
 
   protected def backendLogger: L
 
-  protected def interceptedExceptions: Set[Class[? <: Exception]] = Set.empty
+  protected def interceptedExceptions: Set[Class[? <: Exception]]
 
   final protected def interceptException[T](op: => T): T =
     try op catch
