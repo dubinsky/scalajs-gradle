@@ -3,6 +3,7 @@ package org.podval.tools.node
 import org.gradle.api.logging.{Logger, Logging}
 import org.gradle.process.ExecSpec
 import org.podval.tools.build.Runner
+import org.podval.tools.util.Files
 import scala.jdk.CollectionConverters.SeqHasAsJava
 import java.io.File
 
@@ -24,17 +25,43 @@ final class NodeProject(
     "PATH" -> value
   def nodeEnv: Seq[(String, String)] = Seq(nodePathEnvironmentVariable)
 
-  def setUp(installModules: List[String]): Unit =
-    val isSetUp: Boolean = File(root, "package.json").exists
+  def setUp(installModules: List[String], stampFile: File): Unit =
+    val packageJson: File = File(root, "package.json")
+    if installIsCurrent(installModules, packageJson, stampFile) then
+      NodeProject.logger.lifecycle(s"npm install skipped for $this")
+    else
+      val isSetUp: Boolean = packageJson.exists
 
-    // Initialize Node project
-    if !isSetUp then
-      NodeProject.logger.lifecycle(s"Setting up $this")
-      npm(List("init", "private"), log = !isSetUp)
+      // Initialize Node project
+      if !isSetUp then
+        NodeProject.logger.lifecycle(s"Setting up $this")
+        npm(List("init", "private"), log = !isSetUp)
 
-    // Install Node modules
-    nodeModules.mkdirs()
-    npm(List("install") ++ installModules, log = !isSetUp)
+      // Install Node modules
+      nodeModules.mkdirs()
+      npm(List("install") ++ installModules, log = !isSetUp)
+      writeStamp(installModules, packageJson, stampFile)
+
+  private def installIsCurrent(installModules: List[String], packageJson: File, stampFile: File): Boolean =
+    packageJson.isFile &&
+      nodeModules.isDirectory &&
+      stampFile.isFile &&
+      NodeSetupStamp.matches(
+        existingLines = Files.read(stampFile),
+        desiredLines = stampLines(installModules, packageJson),
+        packageJsonExists = true,
+        nodeModulesExists = true
+      )
+
+  private def writeStamp(installModules: List[String], packageJson: File, stampFile: File): Unit =
+    if packageJson.isFile then Files.write(stampFile, stampLines(installModules, packageJson))
+
+  private def stampLines(installModules: List[String], packageJson: File): Seq[String] =
+    NodeSetupStamp.lines(
+      nodeVersion = node.version.toString,
+      modules = installModules,
+      packageJsonSha256 = NodeSetupStamp.sha256(Files.readBytes(packageJson))
+    )
 
   def node(arguments: List[String], log: Boolean): Unit = run(
     command = node.node,
