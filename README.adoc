@@ -1013,6 +1013,8 @@ That choice is made when `nodeSetup` runs, not during configuration.
 
 The `nodeSetup` task installs Node.js and runs `npm init` and `npm install`.
 `run`, `test`, `node`, and `npm` depend on `nodeSetup`.
+A task registered as `org.podval.tools.node.NodeTask.NodeRunTask` or
+`org.podval.tools.node.NodeTask.NpmRunTask` does too.
 `link` does not.
 `node` and `npm` are not cacheable.
 `package.json` and `node_modules` stay in the project root.
@@ -1052,6 +1054,67 @@ used by the plugin; those tasks can be used from the command line like this:
 ./gradlew npm --npm-arguments 'version'
 ./gradlew node --node-arguments '...'
 ----
+
+==== Bundling
+
+`link` with `moduleKind = 'ESModule'` writes an ES module.
+An initializer named `main` writes `main.js` in `link.JSDirectory`.
+For the task named `link`, that directory is `build/tmp/link/js`.
+A link task with another name uses `build/tmp/<task name>/js`.
+
+`node.devModules` installs Vite.
+Register `org.podval.tools.node.NodeTask.NpmRunTask` with `arguments = 'exec vite build'`.
+That task depends on `link`.
+`npm` runs in the project directory, so Vite resolves from that project's `node_modules`.
+`arguments` is one string.
+The task splits it on spaces, and `'exec vite build'` becomes the three arguments `exec`, `vite`, and `build`.
+
+The class named below has `def main(args: Array[String])`.
+
+[source,groovy]
+----
+link {
+  moduleKind = 'ESModule'
+  moduleInitializers {
+    main {
+      className = 'example.Hello'
+      mainMethodName = 'main'
+      mainMethodHasArgs = true
+    }
+  }
+}
+
+node {
+  devModules = ['vite@8.4.4']
+}
+
+tasks.register('bundle', org.podval.tools.node.NodeTask.NpmRunTask) {
+  dependsOn link
+  arguments = 'exec vite build'
+}
+----
+
+Vite 8 reads `build.rolldownOptions`.
+`vite.config.mjs` points the production build at the linked file:
+
+[source,javascript]
+----
+import { defineConfig } from 'vite'
+import { resolve } from 'node:path'
+
+export default defineConfig({
+  build: {
+    outDir: 'build/bundle',
+    emptyOutDir: true,
+    rolldownOptions: {
+      input: resolve('build/tmp/link/js/main.js'),
+      output: { entryFileNames: 'bundle.js' }
+    }
+  }
+})
+----
+
+`./gradlew bundle` writes `build/bundle/bundle.js`.
 
 == Scala Native
 
