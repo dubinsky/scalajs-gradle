@@ -41,6 +41,8 @@ abstract class NodeExtension @Inject(project: Project):
     task.getGradleUserHomeDir.convention(gradleUserHomeDir)
     task.getVersion.convention(getVersion)
     task.getNodeProjectRoot.convention(nodeProjectRoot)
+    NodeInstaller.prepare(project.getProviders)
+    NodeInstaller.classifier.foreach(task.getNodeClassifier.set)
     task match
       case setupTask: NodeSetupTask =>
         setupTask.getSetupStamp.set(project.getLayout.getBuildDirectory.file("node/setup.stamp"))
@@ -50,13 +52,14 @@ abstract class NodeExtension @Inject(project: Project):
   private def register[T <: NodeTask](
     commandName: String,
     taskClass: Class[T]
-  ): TaskProvider[T] = Tasks.register(
-    project,
-    taskClass,
-    commandName,
-    s"Runs command supplied with the command line option '--$commandName-arguments' using '$commandName'.",
-    Tasks.otherGroup
-  )
+  ): TaskProvider[T] =
+    Tasks.register(
+      project,
+      taskClass,
+      commandName,
+      s"Runs command supplied with the command line option '--$commandName-arguments' using '$commandName'.",
+      Tasks.otherGroup
+    )
   register("node", classOf[NodeTask.NodeRunTask])
   register("npm" , classOf[NodeTask.NpmRunTask ])
 
@@ -68,10 +71,25 @@ abstract class NodeExtension @Inject(project: Project):
   // After every configure action, including `nodeSetup { version = "..." }`.
   // The task action still does not use the project.
   project.getGradle.getTaskGraph.whenReady((graph: TaskExecutionGraph) =>
-    graph.getAllTasks.asScala
-      .find(task => (task.getProject eq project) && task.getName == "nodeSetup")
+    val tasks = graph.getAllTasks.asScala.filter(task => task.getProject eq project)
+    tasks
+      .find(_.getName == "nodeSetup")
       .foreach(task =>
         val setupTask: NodeSetupTask = task.asInstanceOf[NodeSetupTask]
-        NodeInstaller.wireDistribution(project, Version(setupTask.getVersion), setupTask.getDistributionArchive)
+        NodeInstaller.wireDistribution(
+          project,
+          Version(setupTask.getVersion),
+          setupTask.getDistributionArchive,
+          setupTask.getInstallRoot,
+          setupTask.getSystemNode,
+          setupTask.getSystemNpm
+        )
+      )
+    // Copy argument text into a field the configuration cache restores. The Property is rebuilt from it.
+    tasks
+      .filter(task => task.getName == "node" || task.getName == "npm")
+      .foreach(task =>
+        val nodeTask: NodeTask = task.asInstanceOf[NodeTask]
+        nodeTask.rememberArguments(nodeTask.getArguments.get)
       )
   )

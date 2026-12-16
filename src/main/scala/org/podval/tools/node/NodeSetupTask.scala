@@ -1,9 +1,9 @@
 package org.podval.tools.node
 
 import org.gradle.api.DefaultTask
-import org.gradle.api.file.{ArchiveOperations, FileSystemOperations, RegularFileProperty}
+import org.gradle.api.file.{ArchiveOperations, DirectoryProperty, FileSystemOperations, RegularFileProperty}
 import org.gradle.api.provider.ListProperty
-import org.gradle.api.tasks.{Input, Internal, TaskAction}
+import org.gradle.api.tasks.{Input, InputFile, Internal, PathSensitive, PathSensitivity, TaskAction}
 import org.gradle.work.DisableCachingByDefault
 import org.podval.tools.build.Version
 import scala.jdk.CollectionConverters.ListHasAsScala
@@ -16,9 +16,18 @@ import javax.inject.Inject
 abstract class NodeSetupTask extends DefaultTask with NodeProjectTask:
   @Input def getModules: ListProperty[String]
 
-  // Set during configuration when this task has to install a distribution.
-  // Empty when node and npm on PATH supply an unset version.
-  @Internal def getDistributionArchive: RegularFileProperty
+  // Resolved during configuration, including when node is already on PATH, so execution can unpack it
+  // if that node is gone. The file is an input: deleting it from the Gradle cache reruns the task.
+  @InputFile
+  @PathSensitive(PathSensitivity.ABSOLUTE)
+  def getDistributionArchive: RegularFileProperty
+
+  // Directory the archive unpacks into. Computed with the configuration-time classifier.
+  @Internal def getInstallRoot: DirectoryProperty
+
+  @Internal def getSystemNode: RegularFileProperty
+
+  @Internal def getSystemNpm: RegularFileProperty
 
   // build/node/setup.stamp. Set during configuration so the action does not call getProject.
   @Internal def getSetupStamp: RegularFileProperty
@@ -30,14 +39,24 @@ abstract class NodeSetupTask extends DefaultTask with NodeProjectTask:
   @Inject def getFileSystemOperations: FileSystemOperations
 
   @TaskAction def install(): Unit =
+    rememberNodeClassifier()
     val archive: Option[File] =
       if getDistributionArchive.isPresent
       then Some(getDistributionArchive.get.getAsFile)
+      else None
+    val systemNode: Option[Node] =
+      if getSystemNode.isPresent && getSystemNpm.isPresent then
+        Some(Node(
+          node = getSystemNode.get.getAsFile,
+          npm = getSystemNpm.get.getAsFile
+        ))
       else None
     NodeInstaller
       .materialize(
         version = Version(getVersion),
         gradleUserHomeDir = getGradleUserHomeDir.get,
+        installRoot = getInstallRoot.get.getAsFile,
+        systemNode = systemNode,
         archive = archive,
         archiveOperations = getArchiveOperations,
         fileSystemOperations = getFileSystemOperations,

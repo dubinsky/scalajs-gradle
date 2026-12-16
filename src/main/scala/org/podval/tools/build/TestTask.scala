@@ -28,6 +28,7 @@ object TestTask:
     (testTask: T) =>
       testTask.setGroup(Tasks.verificationGroup)
       testTask.useSbt()
+      testTask.getTestsCanNotBeForked.convention(false)
   )
 
 @CacheableTask
@@ -39,6 +40,10 @@ abstract class TestTask[B <: Backend] extends Test
 
   // Set in Backend.afterEvaluate, once the project's Scala library is known.
   @Input def getScala3: Property[Boolean]
+
+  // Set when the task is registered. getMaxParallelForks is read before the task action,
+  // which is too early to construct the test adapter on a configuration-cache hit.
+  @Input def getTestsCanNotBeForked: Property[Boolean]
 
   final def useSbt(@DelegatesTo(classOf[SbtTestFramework.Options]) testFrameworkConfigure: Closure[?]): Unit =
     useSbt(ConfigureUtil.configureUsing(testFrameworkConfigure))
@@ -100,7 +105,7 @@ abstract class TestTask[B <: Backend] extends Test
     moduleRegistry = getModuleRegistry
   )
 
-  final override def getMaxParallelForks: Int = 
-    if getTestEnvironment.backend.testsCanNotBeForked
+  final override def getMaxParallelForks: Int =
+    if getTestsCanNotBeForked.get
     then 1
     else super.getMaxParallelForks

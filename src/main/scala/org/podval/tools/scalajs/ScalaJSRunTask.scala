@@ -3,7 +3,7 @@ package org.podval.tools.scalajs
 import org.gradle.api.Project
 import org.gradle.api.file.{DirectoryProperty, RegularFileProperty}
 import org.gradle.api.provider.Property
-import org.gradle.api.tasks.{CacheableTask, Input, Internal, TaskProvider}
+import org.gradle.api.tasks.{CacheableTask, Input, InputDirectory, InputFile, PathSensitive, PathSensitivity, TaskProvider}
 import org.gradle.work.DisableCachingByDefault
 import org.podval.tools.node.NodeProjectTask
 import org.podval.tools.nonjvm.RunTask
@@ -18,9 +18,13 @@ trait ScalaJSRunTask[L <: ScalaJSLinkTask : ClassTag] extends RunTask[ScalaJSBac
 
   @Input def getLinkedUseWebAssembly: Property[Boolean]
 
-  @Internal def getLinkedJsDirectory: DirectoryProperty
+  @InputDirectory
+  @PathSensitive(PathSensitivity.RELATIVE)
+  def getLinkedJsDirectory: DirectoryProperty
 
-  @Internal def getLinkedReportBin: RegularFileProperty
+  @InputFile
+  @PathSensitive(PathSensitivity.RELATIVE)
+  def getLinkedReportBin: RegularFileProperty
 
   final override def acceptLinkTask(provider: TaskProvider[L]): Unit =
     val link: L = provider.get
