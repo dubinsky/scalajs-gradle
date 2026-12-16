@@ -986,6 +986,7 @@ This extension can be used to specify the version of Node.js to use and Node mod
 node {
   version = '{version-node}'
   modules = []
+  devModules = []
 }
 ----
 
@@ -1003,17 +1004,23 @@ The `nodeSetup` task installs Node.js and runs `npm init` and `npm install`.
 After `npm install` succeeds, `nodeSetup` writes `build/node/setup.stamp`.
 A later `nodeSetup` still resolves Node.js.
 It skips `npm install` when `package.json` and `node_modules` are present and the stamp matches the resolved Node.js
-version, the module list, and the contents of `package.json`.
+version, the `modules` and `devModules` lists, and the contents of `package.json`.
 `clean` deletes the stamp.
 Deleting `node_modules` makes the next `nodeSetup` install again.
 An unpinned module stays at the version the last install resolved until the stamp no longer matches.
 
 Node.js distributions are installed under `~/.gradle/nodejs`.
 
-If you are using `Node.js+DOM` JavaScript environment (`org.scala-js:scalajs-env-jsdom-nodejs`), you need 'jsdom'
-module.
+`modules` are production dependencies.
+`devModules` are development dependencies.
+`nodeSetup` installs `devModules` with `npm install --save-dev --include=dev`, so `NODE_ENV=production` does not omit
+them.
+A module string can include an npm version, such as `jsdom@26.1.0`.
 
-To get better traces, one can add `source-map-support` module.
+If you are using `Node.js+DOM` JavaScript environment (`org.scala-js:scalajs-env-jsdom-nodejs`), you need the `jsdom`
+module in `modules` or `devModules`.
+
+To get better traces, one can add the `source-map-support` module.
 
 If `package.json` does not exist, `nodeSetup` runs `npm init private`.
 

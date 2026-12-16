@@ -7,17 +7,26 @@ class NodeSetupStampTest extends AnyFlatSpec, Matchers:
   private val hash: String = "abc"
 
   "lines" should "sort module specs" in:
-    NodeSetupStamp.lines("20.0.0", List("b", "a"), hash) shouldBe
-      NodeSetupStamp.lines("20.0.0", List("a", "b"), hash)
+    NodeSetupStamp.lines("20.0.0", List("b", "a"), Nil, hash) shouldBe
+      NodeSetupStamp.lines("20.0.0", List("a", "b"), Nil, hash)
+
+  it should "sort dev modules apart from production modules" in:
+    NodeSetupStamp.lines("20.0.0", Nil, List("b", "a"), hash) shouldBe
+      NodeSetupStamp.lines("20.0.0", Nil, List("a", "b"), hash)
+    val production: Seq[String] = NodeSetupStamp.lines("20.0.0", List("jsdom"), Nil, hash)
+    val development: Seq[String] = NodeSetupStamp.lines("20.0.0", Nil, List("jsdom"), hash)
+    production should !==(development)
+    production.exists(_.startsWith("devModule ")) shouldBe false
 
   it should "change when the Node version, a module, or package.json changes" in:
-    val base: Seq[String] = NodeSetupStamp.lines("20.0.0", List("jsdom"), hash)
-    NodeSetupStamp.lines("20.0.1", List("jsdom"), hash) should !==(base)
-    NodeSetupStamp.lines("20.0.0", List("jsdom", "source-map-support"), hash) should !==(base)
-    NodeSetupStamp.lines("20.0.0", List("jsdom"), "def") should !==(base)
+    val base: Seq[String] = NodeSetupStamp.lines("20.0.0", List("jsdom"), Nil, hash)
+    NodeSetupStamp.lines("20.0.1", List("jsdom"), Nil, hash) should !==(base)
+    NodeSetupStamp.lines("20.0.0", List("jsdom", "source-map-support"), Nil, hash) should !==(base)
+    NodeSetupStamp.lines("20.0.0", List("jsdom"), List("left-pad"), hash) should !==(base)
+    NodeSetupStamp.lines("20.0.0", List("jsdom"), Nil, "def") should !==(base)
 
   "matches" should "require the install files and the same lines" in:
-    val lines: Seq[String] = NodeSetupStamp.lines("20.0.0", List("jsdom"), hash)
+    val lines: Seq[String] = NodeSetupStamp.lines("20.0.0", List("jsdom"), Nil, hash)
     NodeSetupStamp.matches(lines, lines, packageJsonExists = true, nodeModulesExists = true) shouldBe true
     NodeSetupStamp.matches(lines, lines, packageJsonExists = false, nodeModulesExists = true) shouldBe false
     NodeSetupStamp.matches(lines, lines, packageJsonExists = true, nodeModulesExists = false) shouldBe false

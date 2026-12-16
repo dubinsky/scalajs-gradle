@@ -26,9 +26,9 @@ final class NodeProject(
     "PATH" -> value
   def nodeEnv: Seq[(String, String)] = Seq(nodePathEnvironmentVariable)
 
-  def setUp(installModules: List[String], stampFile: File): Unit =
+  def setUp(installModules: List[String], devModules: List[String], stampFile: File): Unit =
     val packageJson: File = File(root, "package.json")
-    if installIsCurrent(installModules, packageJson, stampFile) then
+    if installIsCurrent(installModules, devModules, packageJson, stampFile) then
       NodeProject.logger.lifecycle(s"npm install skipped for $this")
     else
       // A failed install must not keep a stamp that matches the recreated directory.
@@ -41,28 +41,49 @@ final class NodeProject(
         npm(List("init", "private"), log = !isSetUp)
 
       // Install Node modules
-      nodeModules.mkdirs()
-      npm(List("install") ++ installModules, log = !isSetUp)
-      writeStamp(installModules, packageJson, stampFile)
+      installRequested(installModules, devModules, log = !isSetUp)
+      writeStamp(installModules, devModules, packageJson, stampFile)
 
-  private def installIsCurrent(installModules: List[String], packageJson: File, stampFile: File): Boolean =
+  private def installRequested(installModules: List[String], devModules: List[String], log: Boolean): Unit =
+    nodeModules.mkdirs()
+    if installModules.nonEmpty || devModules.isEmpty then
+      npm(List("install") ++ installModules, log = log)
+    if devModules.nonEmpty then
+      npm(List("install", "--save-dev", "--include=dev") ++ devModules, log = log)
+
+  private def installIsCurrent(
+    installModules: List[String],
+    devModules: List[String],
+    packageJson: File,
+    stampFile: File
+  ): Boolean =
     packageJson.isFile &&
       nodeModules.isDirectory &&
       stampFile.isFile &&
       NodeSetupStamp.matches(
         existingLines = Files.read(stampFile),
-        desiredLines = stampLines(installModules, packageJson),
+        desiredLines = stampLines(installModules, devModules, packageJson),
         packageJsonExists = true,
         nodeModulesExists = true
       )
 
-  private def writeStamp(installModules: List[String], packageJson: File, stampFile: File): Unit =
-    if packageJson.isFile then Files.write(stampFile, stampLines(installModules, packageJson))
+  private def writeStamp(
+    installModules: List[String],
+    devModules: List[String],
+    packageJson: File,
+    stampFile: File
+  ): Unit =
+    if packageJson.isFile then Files.write(stampFile, stampLines(installModules, devModules, packageJson))
 
-  private def stampLines(installModules: List[String], packageJson: File): Seq[String] =
+  private def stampLines(
+    installModules: List[String],
+    devModules: List[String],
+    packageJson: File
+  ): Seq[String] =
     NodeSetupStamp.lines(
       nodeVersion = node.version.toString,
       modules = installModules,
+      devModules = devModules,
       packageJsonSha256 = NodeSetupStamp.sha256(Files.readBytes(packageJson))
     )
 
