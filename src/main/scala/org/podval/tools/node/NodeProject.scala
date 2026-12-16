@@ -6,6 +6,7 @@ import org.podval.tools.build.Runner
 import org.podval.tools.util.Files
 import scala.jdk.CollectionConverters.SeqHasAsJava
 import java.io.File
+import java.nio.file.Files as JFiles
 
 object NodeProject:
   private val logger: Logger = Logging.getLogger(getClass)
@@ -30,6 +31,8 @@ final class NodeProject(
     if installIsCurrent(installModules, packageJson, stampFile) then
       NodeProject.logger.lifecycle(s"npm install skipped for $this")
     else
+      // A failed install must not keep a stamp that matches the recreated directory.
+      JFiles.deleteIfExists(stampFile.toPath)
       val isSetUp: Boolean = packageJson.exists
 
       // Initialize Node project
