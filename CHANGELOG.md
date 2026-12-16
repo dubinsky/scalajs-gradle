@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Assigning `linkTask` on a custom run task selects that link task and makes the run task depend on it.
 - Configuration cache. `nodeSetup` resolves the Node distribution during configuration, including the install directory and any node and npm already on `PATH`, and does not use the project
   while the task runs. `run` copies the link outputs instead of retaining the link task. Link and test install the
   linker jars when they run, including when a cached configuration is reused. Scala Native writes the linked binary's

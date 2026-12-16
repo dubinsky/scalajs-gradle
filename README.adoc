@@ -855,6 +855,10 @@ For linking of the main code, plugin adds `link` task of type
 link:src/main/scala/org/podval/tools/scalajs/ScalaJSLinkTask.scala[org.podval.tools.scalajs.ScalaJSLinkTask.Main]; all
 tasks of this type automatically depend on the `classes` task.
 
+Further tasks of this type can be registered beside `link`.
+Each one depends on `classes`.
+Each one writes under `build/tmp/<task name>`, so `link` and `fullLink` do not share an output directory.
+
 For linking of the test code, plugin adds `testLink` task of type
 link:src/main/scala/org/podval/tools/scalajs/ScalaJSLinkTask.scala[org.podval.tools.scalajs.ScalaJSLinkTask.Test]; all
 tasks of this type automatically depend on the `testClasses` task.
@@ -944,6 +948,7 @@ Additional tasks of type
 link:src/main/scala/org/podval/tools/scalajs/ScalaJSRunTask.scala[org.podval.tools.scalajs.ScalaJSRunTask.Main] can be
 added manually.
 Set `linkTask` to the link task that produces the JavaScript.
+That assignment makes the run task depend on the link task.
 The plugin does not look through `dependsOn` while the task runs.
 
 [source,groovy]
@@ -952,6 +957,22 @@ tasks.register('runDebug', org.podval.tools.scalajs.ScalaJSRunTask.Main) {
   linkTask = tasks.named('link')
 }
 ----
+
+`link` keeps the defaults above.
+`fullLink` sets `optimization` to `Full`.
+
+[source,groovy]
+----
+tasks.register('fullLink', org.podval.tools.scalajs.ScalaJSLinkTask.Main) {
+  optimization = 'Full'
+}
+
+tasks.register('runFull', org.podval.tools.scalajs.ScalaJSRunTask.Main) {
+  linkTask = tasks.named('fullLink')
+}
+----
+
+Properties set on `link`, including `moduleInitializers`, stay on `link`.
 
 `link` and `test` are cacheable.
 `run` is not.
@@ -1198,6 +1219,10 @@ For linking of the main code, plugin adds `link` task of type
 link:src/main/scala/org/podval/tools/scalanative/ScalaNativeLinkTask.scala[org.podval.tools.scalanative.ScalaNativeLinkTask.Main]
 ; all tasks of this type automatically depend on the `classes` task.
 
+Further tasks of this type can be registered beside `link`.
+Each one depends on `classes`.
+Each one writes under `build/tmp/<task name>`, so `link` and `fullLink` do not share an output directory.
+
 For linking of the test code, plugin adds `testLink` task of type
 link:src/main/scala/org/podval/tools/scalanative/ScalaNativeLinkTask.scala[org.podval.tools.scalanative.ScalaNativeLinkTask.Test]
 ; all tasks of this type automatically depend on the `testClasses` task.
@@ -1258,6 +1283,7 @@ Additional tasks of type
 link:src/main/scala/org/podval/tools/scalanative/ScalaNativeRunTask.scala[org.podval.tools.scalanative.ScalaNativeRunTask.Main]
 can be added manually.
 Set `linkTask` to the link task that produces the binary.
+That assignment makes the run task depend on the link task.
 The plugin does not look through `dependsOn` while the task runs.
 
 [source,groovy]
@@ -1266,6 +1292,22 @@ tasks.register('runDebug', org.podval.tools.scalanative.ScalaNativeRunTask.Main)
   linkTask = tasks.named('link')
 }
 ----
+
+`link` keeps the defaults above.
+`fullLink` sets `mode` to `release-full`.
+
+[source,groovy]
+----
+tasks.register('fullLink', org.podval.tools.scalanative.ScalaNativeLinkTask.Main) {
+  mode = 'release-full'
+}
+
+tasks.register('runFull', org.podval.tools.scalanative.ScalaNativeRunTask.Main) {
+  linkTask = tasks.named('fullLink')
+}
+----
+
+Properties set on `link`, including `mainClass`, stay on `link`.
 
 `link` and `test` are cacheable.
 `run` is not.
