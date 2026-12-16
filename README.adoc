@@ -1000,6 +1000,14 @@ The `nodeSetup` task installs Node.js and runs `npm init` and `npm install`.
 `node` and `npm` are not cacheable.
 `package.json` and `node_modules` stay in the project root.
 
+After `npm install` succeeds, `nodeSetup` writes `build/node/setup.stamp`.
+A later `nodeSetup` still resolves Node.js.
+It skips `npm install` when `package.json` and `node_modules` are present and the stamp matches the resolved Node.js
+version, the module list, and the contents of `package.json`.
+`clean` deletes the stamp.
+Deleting `node_modules` makes the next `nodeSetup` install again.
+An unpinned module stays at the version the last install resolved until the stamp no longer matches.
+
 Node.js distributions are installed under `~/.gradle/nodejs`.
 
 If you are using `Node.js+DOM` JavaScript environment (`org.scala-js:scalajs-env-jsdom-nodejs`), you need 'jsdom'

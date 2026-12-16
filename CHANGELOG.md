@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `nodeSetup` skips `npm install` when `build/node/setup.stamp` matches the resolved Node.js version, the module
+  list, and `package.json`, and `node_modules` is present.
+  The task still resolves Node.js.
+  `clean` removes the stamp.
+  Deleting `node_modules` makes the next `nodeSetup` install again.
+  An unpinned module stays at the version the last install resolved until the stamp no longer matches.
 - Kotlin passes a lambda to `scalaDependency` and `pluginDependency`.
   The lambda returns the `ScalaDependency`, as the Groovy closure does.
 - Documentation and messages use plugin id `org.podval.tools.scala`.
