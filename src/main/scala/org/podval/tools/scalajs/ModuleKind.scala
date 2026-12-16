@@ -7,6 +7,10 @@ enum ModuleKind(name: String) extends Named(name) derives CanEqual:
   case ESModule       extends ModuleKind("ESModule")
   case CommonJSModule extends ModuleKind("CommonJSModule")
   
-object ModuleKind extends Named.Companion[ModuleKind]("ModuleKind"):
+object ModuleKind extends Named.Companion[ModuleKind](
+  "ModuleKind",
+  key = Some("SCALAJS_MODULE_KIND"),
+  gradlePropertyName = Some("org.podval.tools.scalajs.moduleKind")
+):
   override def default: ModuleKind = NoModule
   override def all: Seq[ModuleKind] = values.toSeq

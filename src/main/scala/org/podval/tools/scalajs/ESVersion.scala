@@ -16,6 +16,10 @@ enum ESVersion(val year: Int) extends Named(year.toString) derives CanEqual:
   case ES2025 extends ESVersion(2025)
   case ES2026 extends ESVersion(2026)
 
-object ESVersion extends Named.Companion[ESVersion]("ESVersion"):
+object ESVersion extends Named.Companion[ESVersion](
+  "ESVersion",
+  key = Some("SCALAJS_ES_VERSION"),
+  gradlePropertyName = Some("org.podval.tools.scalajs.esVersion")
+):
   override def default: ESVersion = ES2015
   override def all: Seq[ESVersion] = values.toSeq

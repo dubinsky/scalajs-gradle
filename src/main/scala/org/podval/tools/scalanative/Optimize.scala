@@ -4,5 +4,7 @@ import org.podval.tools.nonjvm.Named
 
 object Optimize extends Named.BooleanCompanion(
   "Optimize",
-  Some("SCALANATIVE_OPTIMIZE")
-)
+  key = Some("SCALANATIVE_OPTIMIZE"),
+  gradlePropertyName = Some("org.podval.tools.scalanative.optimize")
+):
+  override def default: Boolean = true

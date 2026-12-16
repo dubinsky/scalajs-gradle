@@ -47,10 +47,12 @@ final class ScalaJSLink(
     case ModuleKind.CommonJSModule => ModuleKindSJS.CommonJSModule
 
   override def link(): Unit =
-    // TODO method withClosureCompiler in class ConfigExt is deprecated since 1.21.0:
-    //  Support for the Google Closure Compiler is deprecated.
-    //  It is off by default, and will eventually be removed.
-    val fullOptimization: Boolean = optimization == Optimization.Full
+    if !StandardConfig.isValidJSHeader(settings.jsHeader) then
+      abort("Invalid `jsHeader`: it must be empty or a JS comment that ends with a UNIX new line.")
+
+    val semantics: Semantics =
+      (if optimization == Optimization.Full then Semantics.Defaults.optimized else Semantics.Defaults)
+        .withProductionMode(settings.productionMode)
 
     val moduleSplitStyleSJS: ModuleSplitStyleSJS = moduleSplitStyle match
       case ModuleSplitStyle.FewestModules   => ModuleSplitStyleSJS.FewestModules
@@ -72,10 +74,9 @@ final class ScalaJSLink(
       case ESVersion.ES2026 => ESVersionSJS.ES2026
 
     val linkerConfig: StandardConfig = StandardConfig()
-      .withCheckIR(fullOptimization)
-      .withSemantics(if fullOptimization then Semantics.Defaults.optimized else Semantics.Defaults)
+      .withCheckIR(settings.checkIR)
+      .withSemantics(semantics)
       .withModuleKind(moduleKindSJS)
-      .withClosureCompiler(fullOptimization && (moduleKind != ModuleKind.ESModule))
       .withMinify(minify)
       .withModuleSplitStyle(moduleSplitStyleSJS)
       .withESFeatures(_
@@ -83,6 +84,8 @@ final class ScalaJSLink(
         .withUseWebAssembly(useWebAssembly)
       )
       .withWasmFeatures(_.withUseJSPI(useJSPI))
+      .withSourceMap(settings.sourceMap)
+      .withJSHeader(settings.jsHeader)
       .withPrettyPrint(prettyPrint)
 
     val moduleInitializersSJS: Seq[ModuleInitializerSJS] = moduleInitializers

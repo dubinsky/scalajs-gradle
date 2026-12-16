@@ -3,7 +3,8 @@ package org.podval.tools.scalanative
 import org.podval.tools.build.Output
 import org.podval.tools.nonjvm.Link
 import org.podval.tools.util.Files
-import scala.scalanative.build.{Build, BuildTarget, Config, Discover, NativeConfig, GC as GCN, LTO as LTON, Mode as ModeN}
+import scala.scalanative.build.{Build, BuildTarget as BuildTargetN, Config, Discover, NativeConfig,
+  SourceLevelDebuggingConfig, GC as GCN, LTO as LTON, Mode as ModeN, Sanitizer as SanitizerN}
 import scala.scalanative.util.Scope
 import java.io.File
 import java.nio.file.Path
@@ -15,6 +16,9 @@ final class ScalaNativeLink(
   mode: Mode,
   multithreading: Multithreading,
   embedResources: Boolean,
+  buildTarget: BuildTarget,
+  sanitizer: Sanitizer,
+  sourceLevelDebugging: Boolean,
   compileOptions: Seq[String],
   linkingOptions: Seq[String],
   baseDir: Path,
@@ -32,22 +36,23 @@ final class ScalaNativeLink(
     val mainClassEffective: Option[String] = mainClass.orElse:
       Option.when(isTest)("scala.scalanative.testinterface.TestMain")
 
-    val buildTarget: BuildTarget = mainClassEffective match
-      case Some(_) => BuildTarget.application
-      case None => BuildTarget.libraryDynamic
-
-    val nativeConfig: NativeConfig = NativeConfig.empty
-      .withBuildTarget(buildTarget)
-      .withClang(interceptException(Discover.clang()))
-      .withClangPP(interceptException(Discover.clangpp()))
-      .withCompileOptions(Discover.compileOptions() ++ compileOptions)
-      .withLinkingOptions(Discover.linkingOptions() ++ linkingOptions)
-      .withLTO(ScalaNativeLink.toNative(lto))
-      .withGC(ScalaNativeLink.toNative(gc))
-      .withOptimize(optimize)
-      .withMode(ScalaNativeLink.toNative(mode))
-      .withMultithreading(multithreading.toOption)
-      .withEmbedResources(embedResources)
+    val nativeConfig: NativeConfig =
+      val configured: NativeConfig = NativeConfig.empty
+        .withBuildTarget(ScalaNativeLink.toNative(buildTarget))
+        .withClang(interceptException(Discover.clang()))
+        .withClangPP(interceptException(Discover.clangpp()))
+        .withCompileOptions(Discover.compileOptions() ++ compileOptions)
+        .withLinkingOptions(Discover.linkingOptions() ++ linkingOptions)
+        .withLTO(ScalaNativeLink.toNative(lto))
+        .withGC(ScalaNativeLink.toNative(gc))
+        .withOptimize(optimize)
+        .withMode(ScalaNativeLink.toNative(mode))
+        .withMultithreading(multithreading.toOption)
+        .withEmbedResources(embedResources)
+        .withSanitizer(ScalaNativeLink.toNative(sanitizer))
+      if sourceLevelDebugging then
+        configured.withSourceLevelDebuggingConfig(SourceLevelDebuggingConfig.enabled)
+      else configured
 
     Config.empty
       .withClassPath(classpath)
@@ -89,3 +94,14 @@ object ScalaNativeLink:
     case Mode.ReleaseFast => ModeN.releaseFast
     case Mode.ReleaseFull => ModeN.releaseFull
     case Mode.ReleaseSize => ModeN.releaseSize
+
+  private def toNative(buildTarget: BuildTarget): BuildTargetN = buildTarget match
+    case BuildTarget.Application => BuildTargetN.application
+    case BuildTarget.LibraryDynamic => BuildTargetN.libraryDynamic
+    case BuildTarget.LibraryStatic => BuildTargetN.libraryStatic
+
+  private def toNative(sanitizer: Sanitizer): Option[SanitizerN] = sanitizer match
+    case Sanitizer.None => None
+    case Sanitizer.Address => Some(SanitizerN.AddressSanitizer)
+    case Sanitizer.Thread => Some(SanitizerN.ThreadSanitizer)
+    case Sanitizer.Undefined => Some(SanitizerN.UndefinedBehaviourSanitizer)

@@ -12,6 +12,9 @@ enum Multithreading(name: String) extends Named(name) derives CanEqual:
     case Multithreading.True   => Some(true)
     case Multithreading.False  => Some(false)
 
-object Multithreading extends Named.Companion[Multithreading]("Multithreading"):
+object Multithreading extends Named.Companion[Multithreading](
+  "Multithreading",
+  gradlePropertyName = Some("org.podval.tools.scalanative.multithreading")
+):
   override def default: Multithreading = Detect
   override def all: Seq[Multithreading] = values.toSeq

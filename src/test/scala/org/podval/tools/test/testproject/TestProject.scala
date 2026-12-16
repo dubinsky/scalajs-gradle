@@ -78,6 +78,23 @@ final class TestProject(
     .build
     .getOutput
 
+  def buildAndFail(taskArguments: String*): String = gradleRunner
+    .withArguments(arguments(taskArguments))
+    .forwardOutput
+    .buildAndFail
+    .getOutput
+
+  // withEnvironment replaces the process environment, so the current environment is copied first.
+  def buildWithEnvironment(environment: Map[String, String], taskArguments: String*): String =
+    val merged = new java.util.HashMap[String, String](System.getenv)
+    environment.foreach((key, value) => merged.put(key, value))
+    gradleRunner
+      .withEnvironment(merged)
+      .withArguments(arguments(taskArguments))
+      .forwardOutput
+      .build
+      .getOutput
+
 object TestProject:
   // `build.gradle` copies the Gradle property onto the test JVM, which is where this is read.
   // The environment variable supplies the size when that property is absent.

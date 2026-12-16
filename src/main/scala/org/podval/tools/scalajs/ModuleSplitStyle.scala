@@ -7,7 +7,11 @@ enum ModuleSplitStyle(name: String) extends Named(name) derives CanEqual:
   case SmallestModules extends ModuleSplitStyle("SmallestModules")
   case SmallModulesFor extends ModuleSplitStyle("SmallModulesFor")
 
-object ModuleSplitStyle extends Named.Companion[ModuleSplitStyle]("ModuleSplitStyle"):
+object ModuleSplitStyle extends Named.Companion[ModuleSplitStyle](
+  "ModuleSplitStyle",
+  key = Some("SCALAJS_MODULE_SPLIT_STYLE"),
+  gradlePropertyName = Some("org.podval.tools.scalajs.moduleSplitStyle")
+):
   override def default: ModuleSplitStyle = FewestModules
   override def all: Seq[ModuleSplitStyle] = values.toSeq
   

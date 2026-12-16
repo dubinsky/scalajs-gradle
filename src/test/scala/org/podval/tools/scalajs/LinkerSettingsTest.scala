@@ -20,7 +20,11 @@ class LinkerSettingsTest extends AnyFlatSpec, Matchers:
     moduleSplitStyle = moduleSplitStyle,
     esVersion = esVersion,
     smallModulesFor = List.empty,
-    minify = false
+    minify = false,
+    sourceMap = true,
+    checkIR = false,
+    jsHeader = "",
+    productionMode = false
   )
 
   "the default link settings" should "be valid" in:
