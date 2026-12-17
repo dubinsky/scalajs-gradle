@@ -263,44 +263,133 @@ Starting with Scala 3.8.0, the Scala library is built for Java 17.
 When the project uses Scala 3.8 or newer, the plugin adds `-java-output-version:17` to each `ScalaCompile` task that
 does not already set `-release` or `-java-output-version`.
 
-=== Building for Specific Scala Version
-Plugin does not support building for multiple Scala versions _at the same time_ using only Gradle (unlike the
-https://github.com/ADTRAN/gradle-scala-multiversion-plugin[Gradle Scala Multi-Version Plugin]): I believe that "build
-matrix" belongs in the Continuous Integration tools, not in build tools.
+[#building-several-scala-versions]
+=== Building for Several Scala Versions
+One Gradle project has one Scala version and one classpath.
+A Scala-version matrix inside that project is the same kind of feature-variant layout this plugin left for backends.
+Two layouts cover several versions.
 
-Plugin _does_ provide, in a Gradle-native way, functionality that helps build for different Scala versions _one at a
-time_ from outside Gradle; see <<scala-version-specific-sources>>, <<scala-backend-extension>>.
+==== One subproject per Scala version
+This is the layout for a library that tests and publishes every version in one `./gradlew check` and one Central
+Portal bundle.
+Each Scala version is its own subproject.
+One `./gradlew` run builds all of them.
+Kotlin sets the same properties: `scalaVersion`, `archivesName`, and `artifactId`.
 
-To run tests for specific Scala version (for instance, in a CI pipeline):
+`podvalCentral=true` makes `org.podval.conventions.settings` apply `com.gradleup.nmcp.settings`.
+That plugin gathers every Maven publication in the build into one bundle.
+`nmcpZipAggregation` writes `build/nmcp/zip/aggregation.zip`.
+`publishAggregationToCentralPortal` uploads it.
+The settings plugin and the property are documented in
+https://github.com/dubinsky/podval-gradle[podval-gradle].
+
+Project names have to differ from each other and from `rootProject.name`.
+The project name is not the published id.
+
+[source,groovy,subs="+attributes"]
+----
+include 'v3', 'v213'
+
+// v3/build.gradle
+plugins {
+  id 'org.podval.tools.scala' version '{version-plugin}'
+  id 'maven-publish'
+}
+
+scala.scalaVersion = '{version-scala}'
+group = 'org.example'
+version = '1.0.0'
+base.archivesName = 'mylib'
+
+publishing {
+  publications {
+    library(MavenPublication) {
+      from components.java
+    }
+  }
+}
+----
+
+`v213/build.gradle` sets `scala.scalaVersion` to `{version-scala-213}` and the same `base.archivesName`.
+With the default `useArtifactSuffix`, the published id is `mylib` plus `scalaBackend.suffix`: `mylib_3`,
+`mylib_2.13`, `mylib_2.12`, a full version such as `mylib_3.8.0-RC1` for a non-release, and `_sjs1` or `_native0.5`
+ahead of that on those backends.
+`useArtifactSuffix = false` publishes `mylib` and writes the jar without that suffix.
+An `artifactId` set to something other than the project name is left as written.
+
+A second Scala 3, the newest before 3.8, still uses `scala-library`.
+That `versionDefault` is `3.7.4`.
+A library that builds it adds another subproject.
+The same is true for `{version-scala-212}`.
+
+Shared sources live in one directory.
+Each subproject adds the plain `scala` root:
+
+[source,groovy]
+----
+sourceSets.main.scala.srcDir '../shared/src/main/scala'
+----
+
+The plugin also adds a matching `scala-x`, `scala-x.y`, or `scala-x.y.z` directory next to that root, and the same
+for `resources-`.
+A Scala 3 subproject picks up `scala-3`.
+A 2.13 subproject picks up `scala-2.13`.
+Files compiled by more than one subproject stay in the intersection described below.
+
+A module that is itself built for both versions depends on the matching subproject:
+`:core:v3` uses `implementation project(':util:v3')`.
+A Scala 3 subproject may depend on a Scala 2.13 subproject.
+A Scala 2.13 subproject cannot depend on a Scala 3 subproject.
+
+On a mixed build, use one mixed parent per Scala version.
+`include 'v3', 'v213'` and then `scalaBackend.includeBackendProjects()`.
+The Scala version is set on the parent and propagated.
+Directory names stay `js`, `jvm`, `native`, and `shared`.
+`includeBackendProjects()` names each included project from its path, so `:v3:js` and `:v213:js` are `v3-js` and
+`v213-js`.
+Set `base.archivesName = 'mylib'` on each publishing backend, or once in that parent's `subprojects` block.
+Backend `shared/` is one compilation for that Scala version's backends.
+
+Two projects that add the same directory import it twice.
+IntelliJ reports duplicate content roots
+(https://youtrack.jetbrains.com/issue/IDEABKL-6745[IDEABKL-6745]).
+`IntelliJSharedSources` avoids that only for mixed-backend `shared` projects, and only when the build runs inside
+IntelliJ.
+Publish from the command line.
+
+==== One project and a shell loop
+A single-version project keeps one content root, which is the simpler layout in an IDE.
+The build script assigns `scala.scalaVersion = scalaVersion`.
+`gradle.properties` pins one version.
+`-PscalaVersion` overrides it.
+`clean` matters because every pass writes class files into the same `build/` directory.
 
 [source,shell,subs="+attributes"]
 ----
-./gradlew clean check -PscalaVersion={version-scala}
+for v in '{version-scala}' '3.7.4' '{version-scala-213}' '{version-scala-212}'; do
+  ./gradlew clean check -PscalaVersion=$v
+done
 ----
 
-The cross-compile example builds every supported Scala version with `bin/check-scala-versions`.
-Its CI and the composite drift job call that script.
-The version list is in the script.
-Update that script in the same commit that changes a `versionDefault` on `ScalaBinaryVersion`.
-
-To publish artifacts for multiple Scala versions:
-
-[source,shell,subs="+attributes"]
-----
-for v in '{version-scala}' '{version-scala-213}' '{version-scala-212}'; do ./gradlew clean publish -PscalaVersion=$v; done
-----
+The same loop with `publish` publishes one version per invocation.
+One Central bundle is the subproject layout above.
+`3.7.4` is a literal here because the README attributes do not list that `versionDefault`.
 
 Every `check` pass compiles `src/main/scala` and `src/test/scala`.
 The `publish` pass compiles the main `scala` root.
 It does not compile `src/test/scala`.
-A file in a plain `scala` root that one of those passes compiles for more than one Scala version has to sit in the
-intersection of the Scala 2 and Scala 3 dialects.
+A file in a plain `scala` root that more than one version compiles has to sit in the intersection of the Scala 2 and
+Scala 3 dialects.
 A Scala 3 compile that applies `org.podval.conventions` passes `-source:future`, which rejects `import pkg._`.
 A Scala 2 compile does not get `-source:future` or `-Xsource:3`, so it rejects `import pkg.*`.
 Sources compiled on both sides spell imports: `import pkg.Name` or `import pkg.{A, B}`.
 A version-specific root is compiled only for a matching version and may use that version's syntax.
 See <<scala-version-specific-sources>>.
-`cross-compile-example` is the checkout where `bin/check-scala-versions` runs.
+
+https://github.com/dubinsky/cross-compile-example[cross-compile-example] builds the four `versionDefault` values as
+subprojects.
+The list is the map in its `settings.gradle`.
+One `./gradlew build` there builds every version.
 Shared specs there spell their imports.
 `AirSpecScalaNativeTest` lives under `core/native/src/test/scala-3` and keeps a wildcard import, because that root is
 compiled only for Scala 3.
@@ -326,16 +415,22 @@ Additional Scala sources and resources are included both in Scala compilation an
 
 This applies to Scala sources shared between the backends too.
 `SingleProject.addVersionSpecificSources` adds those directories with `SourceDirectorySet.srcDir`.
+It reads `src/main` and `src/test` under the project directory.
+It also reads the parent of every Scala or resources directory already on the source set.
+A `srcDir` of `../shared/src/main/scala` picks up `../shared/src/main/scala-3` when that directory matches the Scala
+version.
 The plain `scala` root stays.
 The same class in `scala/` and in `scala-3/` is two inputs of one compilation.
 `check` compiles the plain `src/main/scala` and `src/test/scala` roots for the selected version.
 `publish` compiles the plain `src/main/scala` root.
 A file those passes compile for more than one Scala version has to be valid Scala 2 and Scala 3, as described under
-"Building for Specific Scala Version".
+"Building for Several Scala Versions".
 
 Since only sources and resources appropriate to the Scala version in use are added, to work on the version-specific
 sources and resources in the IDE, you need to set the Gradle property that selects the Scala version and re-load the
 project in the IDE.
+Two projects that add the same directory are duplicate content roots in IntelliJ.
+See <<building-several-scala-versions>>.
 
 === Dependencies
 Plugin automatically adds to various Gradle configurations dependencies needed to support the backend used (if they were
@@ -404,9 +499,12 @@ The extension exposes:
   A value in the backend project's own build script, including its `afterEvaluate`, wins.
   An `afterEvaluate` registered from inside a build-script `afterEvaluate` does not quietly lose.
   The flag is already finalized, and the assignment fails configuration with `IllegalStateException` (`The value for %s is final and cannot be changed any further.`).
-  When the value is omitted or `true`, the main jar, the sources jar, and the javadoc jar use `suffix`, and a Maven
-  publication whose `artifactId` is still the project name is published with that suffix.
-  When it is `false`, those jars and that `artifactId` use the project name and no suffix.
+  When the value is omitted or `true`, the main jar, the sources jar, and the javadoc jar use `base.archivesName` plus
+  `suffix`.
+  `base.archivesName` defaults to the project name.
+  A Maven publication whose `artifactId` is still the project name is published as that same string.
+  When the value is `false`, those jars and that `artifactId` use `base.archivesName` and no suffix.
+  An `artifactId` that is not the project name is left as written.
   Scala.js and Scala Native jars do not get a `js` or `native` appendix in either mode.
   `suffix` remains the suffix used in dependency notation and does not follow this flag.
 
@@ -586,7 +684,11 @@ Backend-specific directories must also be included as _projects_ in the `setting
 
 After the projects that own those directories are included, `scalaBackend.includeBackendProjects()` includes each child
 directory named `js`, `jvm`, `native`, `shared`, or a partial share such as `js-native`.
-It does not rename projects.
+The Gradle project name is the path with `:` written as `-`.
+`:core:js` is named `core-js`, and the path is then `:core:core-js`.
+A project included directly under the root keeps the directory name, so `:js` stays `js`.
+The directory name stays `js`.
+A project the build included itself keeps its name.
 Call it at the end of `settings.gradle`.
 
 [source,groovy,subs="+attributes"]
@@ -600,7 +702,7 @@ include 'core'
 scalaBackend.includeBackendProjects()
 ----
 
-When `core/js` exists, that call includes `:core:js`.
+When `core/js` exists, that call includes `:core:core-js`.
 
 To share sources (include them in the backend-specific compilation _together_ with the backend-specific sources) between
 _all_ the backends, place them in the directory `shared` - or directly in the `src` directory of the overall
@@ -623,9 +725,10 @@ Shared directories must also be included as _projects_ in the `settings.gradle` 
 have to be for the _Gradle_ build to work correctly, but for the shared sources to be recognized in _IntelliJ_ they must
 be; for simplicity, plugin requires that they always are.
 
-Gradle _project_ names of the subprojects can be changed, but the _directory_ names (`js`, `jvm`, `native`, `shared`,
-`js-jvm`, `shared-js-native`) cannot: plugin looks up the subprojects by their _directory_ names, not by their _project_
-names.
+Gradle _project_ names of the subprojects can still be changed after that call, using the path it produced.
+`project(':core:core-js').name = 'example-core-js'` is that assignment.
+The _directory_ names (`js`, `jvm`, `native`, `shared`, `js-jvm`, `shared-js-native`) cannot change: plugin looks up
+the subprojects by their _directory_ names, not by their _project_ names.
 
 Build script for the overall project (or module) is where:
 

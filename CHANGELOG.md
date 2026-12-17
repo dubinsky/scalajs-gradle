@@ -5,6 +5,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- A Maven publication whose `artifactId` is still the project name uses `base.archivesName` plus the artifact suffix.
+  The suffix is omitted when `useArtifactSuffix` is false.
+  `base.archivesName` defaults to the project name.
+  An `artifactId` set to anything else is unchanged.
+- `includeBackendProjects()` names each backend project from its path.
+  `:core:js` becomes `core-js`, and the project path is `:core:core-js`.
+  The directory name stays `js`, `jvm`, `native`, or `shared`.
+  A version-specific `scala-` or `resources-` directory next to a shared `srcDir` is compiled for the matching Scala version.
+- Several Scala versions are separate subprojects in one build, gathered into one Central Portal bundle when
+  `podvalCentral=true`.
+  A single-version project can still select a version with `-PscalaVersion` and a clean build per version.
 - Scala.js `optimization = 'Full'` no longer runs the Closure Compiler.
   It uses `Semantics.Defaults.optimized`.
   `minify`, `checkIR`, and `productionMode` default to true for `Full`.
