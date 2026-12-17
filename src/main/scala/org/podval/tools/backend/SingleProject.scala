@@ -9,7 +9,12 @@ import scala.jdk.CollectionConverters.SetHasAsScala
 import java.io.File
 
 abstract class SingleProject(project: Project) extends BackendProject(project):
-  final def addVersionSpecificSources(scalaVersion: ScalaVersion): Unit = project.afterEvaluate: (project: Project) =>
+  final def addVersionSpecificSources(scalaVersion: ScalaVersion): Unit =
+    project.afterEvaluate(_ => addVersionSpecificSourcesNow(scalaVersion))
+
+  // Call this from inside the project's own afterEvaluate.
+  // A callback registered there runs too late for children that copy these directories.
+  final def addVersionSpecificSourcesNow(scalaVersion: ScalaVersion): Unit =
     val version: Version = scalaVersion.version
     val versionSuffixes: Seq[String] = 1
       .to(version.length)
@@ -20,13 +25,21 @@ abstract class SingleProject(project: Project) extends BackendProject(project):
       (
         sourceSetGetter: Project => SourceSet,
         prefix: String,
-        _: SourceSet => SourceDirectorySet
-      ) => Files
-        .listDirectories(File(srcDirectory, sourceSetGetter(project).getName))
-        .filter(file => Strings
-          .detectPrefix(file.getName, s"$prefix-")
-          .exists(versionSuffixes.contains)
-        )
+        directorySetGetter: SourceSet => SourceDirectorySet
+      ) =>
+        val sourceSet: SourceSet = sourceSetGetter(project)
+        val directorySet: SourceDirectorySet = directorySetGetter(sourceSet)
+        val owned: Seq[File] = Files.listDirectories(File(srcDirectory, sourceSet.getName))
+        // A srcDir of ../shared/src/main/scala also takes ../shared/src/main/scala-3.
+        val siblings: Seq[File] = directorySet.getSrcDirs.asScala.toSeq
+          .flatMap(dir => Option(dir.getParentFile))
+          .flatMap(Files.listDirectories)
+        (owned ++ siblings)
+          .distinct
+          .filter(file => Strings
+            .detectPrefix(file.getName, s"$prefix-")
+            .exists(versionSuffixes.contains)
+          )
     )  
 
   final protected def addSources(

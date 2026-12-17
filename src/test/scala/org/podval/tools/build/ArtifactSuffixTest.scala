@@ -100,6 +100,108 @@ class ArtifactSuffixTest extends AnyFlatSpec, Matchers, TableDrivenPropertyCheck
       "<artifactId>custom</artifactId>"
     )
 
+  private val archivesNames: TableFor5[String, Backend, Boolean, String, String] = Table(
+    ("caseName", "backend", "turnSuffixOff", "jarFile", "artifactId"),
+    ("jvm-archives", JvmBackend, false, "mylib_3-1.2.3.jar", "mylib_3"),
+    ("js-archives", ScalaJSBackend, false, "mylib_sjs1_3-1.2.3.jar", "mylib_sjs1_3"),
+    ("jvm-archives-off", JvmBackend, true, "mylib-1.2.3.jar", "mylib")
+  )
+
+  "archivesName" should "replace the project name in the jar and the publication id" in :
+    forAll(archivesNames): (
+      caseName: String,
+      backend: Backend,
+      turnSuffixOff: Boolean,
+      jarFile: String,
+      artifactId: String
+    ) =>
+      val project: TestProject = writeProject(
+        caseName = caseName,
+        backend = backend,
+        scalaVersion = scala3,
+        turnSuffixOff = turnSuffixOff,
+        extraPluginIds = Seq("maven-publish"),
+        extraBuild = Seq(libraryPublishing(custom = false)),
+        archivesName = Some("mylib")
+      )
+
+      project.build(
+        "clean",
+        "jar",
+        "sourcesJar",
+        "generatePomFileForLibraryPublication",
+        "generateMetadataFileForLibraryPublication"
+      )
+
+      val sourcesFile: String = jarFile.replace(s"-$version.jar", s"-$version-sources.jar")
+      assertLibs(project, jarFile, sourcesFile)
+      read(project, "build/publications/library/pom-default.xml") should include(
+        s"<artifactId>$artifactId</artifactId>"
+      )
+      read(project, "build/publications/library/module.json") should include(
+        s""""module": "$artifactId""""
+      )
+
+  "a custom artifactId" should "stay custom when archivesName is set" in :
+    val project: TestProject = writeProject(
+      caseName = "jvm-scala3-custom-archives",
+      backend = JvmBackend,
+      scalaVersion = scala3,
+      turnSuffixOff = false,
+      extraPluginIds = Seq("maven-publish"),
+      extraBuild = Seq(libraryPublishing(custom = true)),
+      archivesName = Some("mylib")
+    )
+
+    project.build(
+      "clean",
+      "jar",
+      "generatePomFileForLibraryPublication",
+      "generatePomFileForCustomPublication"
+    )
+
+    File(project.projectDir, s"build/libs/mylib_3-$version.jar").isFile shouldBe true
+    read(project, "build/publications/library/pom-default.xml") should include(
+      "<artifactId>mylib_3</artifactId>"
+    )
+    read(project, "build/publications/custom/pom-default.xml") should include(
+      "<artifactId>custom</artifactId>"
+    )
+
+  "Gradle plugin publications" should "suffix archivesName and leave the marker id alone" in :
+    val project: TestProject = writeProject(
+      caseName = "gradle-plugin-archives",
+      backend = JvmBackend,
+      scalaVersion = scala3,
+      turnSuffixOff = false,
+      extraPluginIds = Seq("java-gradle-plugin", "maven-publish"),
+      extraBuild = Seq(
+        """gradlePlugin {
+          |  plugins {
+          |    dummy {
+          |      id = 'org.example.dummy'
+          |      implementationClass = 'org.gradle.api.plugins.JavaLibraryPlugin'
+          |    }
+          |  }
+          |}
+          |""".stripMargin
+      ),
+      archivesName = Some("mylib")
+    )
+
+    project.build(
+      "clean",
+      "generatePomFileForPluginMavenPublication",
+      "generatePomFileForDummyPluginMarkerMavenPublication"
+    )
+
+    val marker: String = read(project, "build/publications/dummyPluginMarkerMaven/pom-default.xml")
+    read(project, "build/publications/pluginMaven/pom-default.xml") should include(
+      "<artifactId>mylib_3</artifactId>"
+    )
+    marker should include("<artifactId>org.example.dummy.gradle.plugin</artifactId>")
+    marker should include("<artifactId>mylib_3</artifactId>")
+
   private val pluginPublications: TableFor3[String, Boolean, String] = Table(
     ("caseName", "turnSuffixOff", "artifactId"),
     ("gradle-plugin-default", false, "suffixlib_3"),
@@ -436,7 +538,8 @@ class ArtifactSuffixTest extends AnyFlatSpec, Matchers, TableDrivenPropertyCheck
     scalaVersion: ScalaVersion.Known,
     turnSuffixOff: Boolean,
     extraPluginIds: Seq[String],
-    extraBuild: Seq[String]
+    extraBuild: Seq[String],
+    archivesName: Option[String] = None
   ): TestProject =
     val project: TestProject = TestProject(Seq("artifact-suffix", caseName))
     val writer = project.writer(None)
@@ -455,11 +558,13 @@ class ArtifactSuffixTest extends AnyFlatSpec, Matchers, TableDrivenPropertyCheck
           |}
           |""".stripMargin
 
+    val archivesLine: String = archivesName.fold("")(name => s"base.archivesName = '$name'")
     writer.writeBuild(Seq(
       plugins(extraPluginIds*),
       Fragments.scalaVersion(scalaVersion),
       "group = 'org.example'",
       s"version = '$version'",
+      archivesLine,
       flag
     ) ++ extraBuild)
 

@@ -112,4 +112,7 @@ final class MixedProject private(
   override def afterEvaluate(): Unit =
     val scalaVersion: ScalaVersion = getScalaVersionFromScalaExtension
     subProjects.foreach(_.setScalaVersion(scalaVersion))
-    (subProjects ++ sharedSelf.toSet).foreach(_.addVersionSpecificSources(scalaVersion))
+    // This callback is already the parent's afterEvaluate.
+    // Attach scala-3 under the parent's own src before children copy those directories.
+    sharedSelf.foreach(_.addVersionSpecificSourcesNow(scalaVersion))
+    subProjects.foreach(_.addVersionSpecificSources(scalaVersion))

@@ -12,11 +12,17 @@ abstract class ScalaSettingsExtension @Inject(settings: Settings):
 
   // Include js, jvm, native, shared, and partial-share directories under projects
   // that are already included. Call this after those includes.
+  // A project the build included itself keeps the name it already has.
+  // Gradle setName rewrites the path: :core:js becomes :core:core-js.
   def includeBackendProjects(): Unit =
     projects(settings.getRootProject).foreach: (descriptor: ProjectDescriptor) =>
-      BackendLayout.projectDirectories(descriptor.getProjectDir).foreach: (name: String) =>
-        val path: String = ScalaSettingsExtension.childPath(descriptor.getPath, name)
-        if settings.findProject(path) == null then settings.include(path)
+      BackendLayout.projectDirectories(descriptor.getProjectDir).foreach: (directoryName: String) =>
+        val path: String = ScalaSettingsExtension.childPath(descriptor.getPath, directoryName)
+        if settings.findProject(path) == null then
+          settings.include(path)
+          val included: ProjectDescriptor = settings.findProject(path)
+          val uniqueName: String = ScalaSettingsExtension.projectName(path)
+          if included.getName != uniqueName then included.setName(uniqueName)
 
   private def projects(descriptor: ProjectDescriptor): List[ProjectDescriptor] =
     descriptor :: descriptor.getChildren.asScala.toList.flatMap(projects)
@@ -26,3 +32,8 @@ object ScalaSettingsExtension:
 
   def childPath(parentPath: String, name: String): String =
     if parentPath == ":" then s":$name" else s"$parentPath:$name"
+
+  // :js stays js. :core:js becomes core-js. :a:core:js becomes a-core-js.
+  // The whole path is the name, so two parents that are both named core still differ.
+  def projectName(path: String): String =
+    path.dropWhile(_ == ':').replace(":", "-")

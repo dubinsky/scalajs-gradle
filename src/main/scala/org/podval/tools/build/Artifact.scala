@@ -2,6 +2,7 @@ package org.podval.tools.build
 
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Dependency as GDependency
+import org.gradle.api.plugins.BasePluginExtension
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.podval.tools.util.Extensions
@@ -72,9 +73,16 @@ object Artifact:
   ): Unit =
     if artifactSuffix.isEmpty then
       project.getLogger.info("Artifact suffix is disabled.", null, null, null)
-    else project.getPluginManager.withPlugin(
+    project.getPluginManager.withPlugin(
       "maven-publish",
       _ =>
+        // base.archivesName defaults to the project name. Read it at projectsEvaluated,
+        // after the build script and afterEvaluate have assigned it.
+        val archivesName: String = Extensions
+          .getByType(project, classOf[BasePluginExtension])
+          .getArchivesName
+          .get
+        val published: String = archivesName + artifactSuffix
         val publishing: PublishingExtension =
           Extensions.getByType(project, classOf[PublishingExtension])
         val suffixedPublicationNames: ListBuffer[String] = ListBuffer.empty
@@ -82,30 +90,30 @@ object Artifact:
         publishing.getPublications.withType(classOf[MavenPublication]).configureEach: (publication: MavenPublication) =>
           val current: String = publication.getArtifactId
           if current == projectName && !current.endsWith(".gradle.plugin") then
-            publication.setArtifactId(projectName + artifactSuffix)
+            publication.setArtifactId(published)
             val publicationName: String = publication.getName
             // The marker id is assigned after create, so a suffix here is temporary.
-            if !publicationName.endsWith("PluginMarkerMaven") then
+            if artifactSuffix.nonEmpty && !publicationName.endsWith("PluginMarkerMaven") then
               suffixedPublicationNames += publicationName
 
         // A later afterEvaluate callback can still overwrite the id.
         // configurePublishedCoordinates runs from projectsEvaluated, when that chance has passed.
         def logSuffix(): Unit =
-          val suffixedArtifactId: String = projectName + artifactSuffix
           suffixedPublicationNames.foreach: (publicationName: String) =>
             val publication: MavenPublication = publishing
               .getPublications
               .withType(classOf[MavenPublication])
               .getByName(publicationName)
-            if publication.getArtifactId == suffixedArtifactId then
+            if publication.getArtifactId == published then
               project.getLogger.info(
                 s"Publication '$publicationName' uses artifact suffix '$artifactSuffix'.",
                 null, null, null
               )
 
-        if project.getState.getExecuted
-        then logSuffix()
-        else project.getGradle.projectsEvaluated(_ => logSuffix())
+        if artifactSuffix.nonEmpty then
+          if project.getState.getExecuted
+          then logSuffix()
+          else project.getGradle.projectsEvaluated(_ => logSuffix())
     )
 
   def fromFile(file: File): Artifact =

@@ -48,7 +48,48 @@ class ScalaSettingsPluginTest extends AnyFlatSpec, Matchers:
     )
     Seq("js", "src", "core/js", "core/src").foreach(path => File(testProject.projectDir, path).mkdirs())
 
-    projectPaths(testProject.build("projects")) shouldBe Set(":js", ":core", ":core:js")
+    projectPaths(testProject.build("projects")) shouldBe Set(":js", ":core", ":core:core-js")
+
+  "includeBackendProjects" should "name nested backend projects from the path" in:
+    val testProject: TestProject = TestProject(Seq("settings-plugin", "unique-names"))
+    val writer = testProject.writer(None)
+    writer.writeSettings(Seq(
+      s"""pluginManagement {
+         |  includeBuild '${TestProject.root.getAbsolutePath}'
+         |  repositories {
+         |    mavenLocal()
+         |    mavenCentral()
+         |    gradlePluginPortal()
+         |  }
+         |}
+         |
+         |plugins {
+         |  id 'org.podval.tools.scala.settings' version '0.0.0'
+         |}
+         |
+         |dependencyResolutionManagement {
+         |  repositories {
+         |    mavenCentral()
+         |  }
+         |}
+         |
+         |rootProject.name = 'settings-backend'
+         |include 'v3'
+         |include 'v213'
+         |scalaBackend.includeBackendProjects()
+         |""".stripMargin
+    ))
+    Seq("v3/js", "v213/js").foreach(path => File(testProject.projectDir, path).mkdirs())
+
+    val output: String = testProject.build("projects")
+    projectPaths(output) shouldBe Set(
+      ":v3",
+      ":v213",
+      ":v3:v3-js",
+      ":v213:v213-js"
+    )
+    output should include("v3/js")
+    output should include("v213/js")
 
   private def project(
     caseName: String,
@@ -104,7 +145,7 @@ class ScalaSettingsPluginTest extends AnyFlatSpec, Matchers:
        |$includeBackendLine
        |""".stripMargin
 
-  // `projects` prints `Project ':core:js'`. `:core:js` contains the characters `:js`, so match whole paths.
+  // `projects` prints `Project ':core:core-js'`. Match whole paths.
   private def projectPaths(output: String): Set[String] = output
     .linesIterator
     .flatMap(_.split("Project '", -1).drop(1))

@@ -26,18 +26,18 @@ There is no Gradle task for it.
 `VersionsWriterTest` fails when the files drift.
 Do not hand-edit those lines.
 Change the version on the object that owns it, then run `VersionsWriter`.
-`ScalaBinaryVersion` repeats its `versionDefault` values in `cross-compile-example/bin/check-scala-versions`.
-`VersionsWriter` does not write that script.
-Update the script in the same commit.
+`ScalaBinaryVersion` repeats its `versionDefault` values in `cross-compile-example` `settings.gradle`.
+`VersionsWriter` does not write that file.
+Update that map in the same commit that changes a `versionDefault`.
 
-A change here is not done until `cross-compile-example` has run `./bin/check-scala-versions`, when that checkout is
-present.
+A change here is not done until `cross-compile-example` has run `./gradlew build`, when that checkout is present.
 Run it from that checkout.
-The script runs `./gradlew clean build` once per Scala version, four times, and each pass cleans.
-A CI run of one such build is about 7 to 9 minutes.
-Wait 30 minutes for each pass.
-When the shell timeout is in milliseconds, that is 1800000 for that pass.
-Do not wrap the script in one 15-minute shell cap.
+That one build compiles and tests every Scala version in the settings map.
+Wait 60 minutes.
+Block the shell for that command.
+When the shell timeout is in milliseconds, that is 3600000.
+A return at 10 minutes or at 15 minutes is not the result.
+If the build is still running, wait again until Gradle prints `BUILD SUCCESSFUL` or `BUILD FAILED`.
 
 Master requires a pull request.
 Admin enforcement is off, so a direct push can succeed.

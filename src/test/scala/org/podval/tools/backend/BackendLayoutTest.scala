@@ -28,3 +28,7 @@ class BackendLayoutTest extends AnyFlatSpec, Matchers:
   "child paths" should "use the Gradle project path" in:
     ScalaSettingsExtension.childPath(":", "js") shouldBe ":js"
     ScalaSettingsExtension.childPath(":core", "js") shouldBe ":core:js"
+    ScalaSettingsExtension.projectName(":js") shouldBe "js"
+    ScalaSettingsExtension.projectName(":core:js") shouldBe "core-js"
+    ScalaSettingsExtension.projectName(":v3:js-native") shouldBe "v3-js-native"
+    ScalaSettingsExtension.projectName(":a:core:js") shouldBe "a-core-js"
