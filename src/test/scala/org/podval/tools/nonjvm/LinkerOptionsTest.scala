@@ -110,15 +110,17 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
     ))
     java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("native/src/main/scala-3"))
     java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/main/scala"))
+    java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/main/scala-3"))
     val output = project.buildWithoutConfigurationCache("report")
     output should include("SOURCE_LEVEL_DEBUGGING true")
-    val sourceNames: Set[String] = output.linesIterator
-      .find(_.startsWith("SOURCE_NAMES"))
+    val sourcePaths: Set[String] = output.linesIterator
+      .find(_.startsWith("SOURCE_PATHS"))
       .getOrElse("")
-      .split("[ ,]+")
+      .split(",")
       .toSet
-    sourceNames should contain("scala-3")
-    sourceNames should contain("scala")
+    sourcePaths.exists(_.endsWith("native/src/main/scala-3")) shouldBe true
+    sourcePaths.exists(_.endsWith("shared/src/main/scala")) shouldBe true
+    sourcePaths.exists(_.endsWith("shared/src/main/scala-3")) shouldBe true
 
   it should "reject an illegal build target" in:
     val project = write("native-invalid", "native", Seq(nativeReport))
@@ -171,7 +173,7 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       |  doLast {
       |    def linked = project(':native').tasks.named('link').get()
       |    println('SOURCE_LEVEL_DEBUGGING ' + linked.sourceLevelDebugging.get())
-      |    println('SOURCE_NAMES ' + linked.sourceDirectories.files.collect { it.name }.sort().join(','))
+      |    println('SOURCE_PATHS ' + linked.sourceDirectories.files.collect { it.path }.sort().join(','))
       |  }
       |}
       |""".stripMargin
