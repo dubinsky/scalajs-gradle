@@ -16,7 +16,7 @@ jobs:
         uses: dubinsky/podval-gradle/.github/actions/composite-checkout@0fc3eeb397f3a1e9b14e6e9d910cd5a9609b4140 # v0.7.0
 
       - name: "Set up Java"
-        uses: actions/setup-java@master
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           java-version: '25'
           distribution: 'temurin'

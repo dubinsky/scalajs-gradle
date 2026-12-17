@@ -65,6 +65,16 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
     project.buildAndFail("report", "-Porg.podval.tools.scalajs.optimization=Nope") should
       include("Invalid Optimization 'Nope'")
 
+  it should "reject an illegal boolean property" in:
+    val project = write("js-boolean-invalid", "js", Seq(jsReport))
+    project.buildAndFail("report", "-Porg.podval.tools.scalajs.minify=yes") should
+      include("Invalid Minify 'yes'.")
+
+  it should "accept a boolean property in any letter case" in:
+    val project = write("js-boolean-case", "js", Seq(jsReport))
+    val output = project.build("report", "-Porg.podval.tools.scalajs.prettyPrint=TRUE")
+    output should include("PRETTY_PRINT true")
+
   "Scala Native link" should "default optimize to true and name a static library" in:
     val project = write("native-defaults", "native", Seq(nativeReport))
     val defaults = project.build("report")

@@ -508,6 +508,9 @@ The extension exposes:
   Scala.js and Scala Native jars do not get a `js` or `native` appendix in either mode.
   `suffix` remains the suffix used in dependency notation and does not follow this flag.
 
+`backendVersion` and `nonJvmJUnit4present` are Scala.js and Scala Native only.
+Reading either on a JVM project fails with `backend must be a non-JVM backend, not JVM`.
+
 [source,groovy]
 ----
 scalaBackend {

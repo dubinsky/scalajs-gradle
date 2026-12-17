@@ -418,7 +418,7 @@ https://github.com/scala-js/scala-js/blob/main/sbt-plugin/src/main/scala/org/sca
 ,
 https://github.com/scala-native/scala-native/blob/main/sbt-scala-native/src/main/scala/scala/scalanative/sbtplugin/ScalaNativePluginInternal.scala[scala.scalanative.sbtplugin.ScalaNativePluginInternal]).
 `TestExecuter` makes sure that the tests are not forked, and `TestTask` overrides
-`org.gradle.api.tasks.testing.Test.getMaxParallelForks()` to return `1` on `Scala.js` to prevent
+`org.gradle.api.tasks.testing.Test.getMaxParallelForks()` to return `1` on `Scala.js` and `Scala Native` to prevent
 `MaxNParallelTestDefinitionProcessor` from forking.
 
 On JVM, exceptions are serialized in Gradle's `org.gradle.internal.serialize.ExceptionPlaceholder`, which contains lots

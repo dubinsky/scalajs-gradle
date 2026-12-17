@@ -108,7 +108,12 @@ object Named:
       providers: ProviderFactory,
       fallback: Provider[java.lang.Boolean]
     ): Property[Boolean] =
+      def parse(value: String): Boolean =
+        if value.equalsIgnoreCase("true") then true
+        else if value.equalsIgnoreCase("false") then false
+        else throw GradleException(s"Invalid $what '$value'.")
+
       val resolved: Boolean = overrideValue(providers, gradlePropertyName, key)
-        .map(_.toBoolean)
+        .map(parse)
         .getOrElse(fallback.get().booleanValue)
       property.convention(resolved)
