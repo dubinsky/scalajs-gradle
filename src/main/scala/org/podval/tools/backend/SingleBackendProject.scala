@@ -4,6 +4,7 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.podval.tools.build.{Backend, ScalaBinaryVersion}
 import org.podval.tools.nonjvm.ScalaCompiles
+import org.podval.tools.scalanative.ScalaNativeLinkTask
 import org.podval.tools.util.Strings
 
 final class SingleBackendProject(
@@ -76,8 +77,13 @@ final class SingleBackendProject(
     def add(): Unit = addSources: (sourceSetGetter, _, directorySetGetter) =>
       IntelliJSharedSources.directories(directorySetGetter(sourceSetGetter(shared)))
 
-    // The shared project's version-specific roots are attached in its afterEvaluate,
-    // registered while the parent is evaluated, before this project.
-    // js is included before shared, so copying here would miss scala-3.
-    shared.afterEvaluate: _ =>
-      if !isRunningInIntelliJ then add() else IntelliJSharedSources.defer(project, shared, add)
+    def attach(): Unit =
+      if !isRunningInIntelliJ then add()
+      else IntelliJSharedSources.defer(project, shared, add)
+      ScalaNativeLinkTask.refreshSourceDirectories(project)
+
+    // afterEvaluate throws once the project is evaluated.
+    // The parent, and a share included before this backend, are already evaluated.
+    // Their version-specific roots were attached before this callback.
+    if shared.getState.getExecuted then attach()
+    else shared.afterEvaluate(_ => attach())

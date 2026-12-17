@@ -99,7 +99,8 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       Fragments.settingsManagement,
       Fragments.rootProjectName("mixed-debug"),
       Fragments.includeScalaJsPluginBuild,
-      "include 'native'"
+      "include 'native'",
+      "include 'shared'"
     ))
     writer.writeBuild(Seq(
       Fragments.applyScalaJsPlugin,
@@ -108,9 +109,16 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       mixedReport
     ))
     java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("native/src/main/scala-3"))
+    java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/main/scala"))
     val output = project.buildWithoutConfigurationCache("report")
     output should include("SOURCE_LEVEL_DEBUGGING true")
-    output should include("scala-3")
+    val sourceNames: Set[String] = output.linesIterator
+      .find(_.startsWith("SOURCE_NAMES"))
+      .getOrElse("")
+      .split("[ ,]+")
+      .toSet
+    sourceNames should contain("scala-3")
+    sourceNames should contain("scala")
 
   it should "reject an illegal build target" in:
     val project = write("native-invalid", "native", Seq(nativeReport))
