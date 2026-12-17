@@ -158,20 +158,25 @@ object ScalaNativeLinkTask:
             evaluatedProviders.provider(() => inferredBuildTargetName(task))
           )
       )
-      // Version-specific source directories are added by a later afterEvaluate.
-      project.afterEvaluate((_: Project) =>
-        Tasks.configureEach(
-          project,
-          classOf[ScalaNativeLinkTask],
-          (task: ScalaNativeLinkTask) =>
-            val sourceSet = Configurations.sourceSet(project, task.isTest)
-            val resources = sourceSet.getResources.getSrcDirs.asScala.toSet
-            val languageDirs: java.util.List[File] =
-              (sourceSet.getAllSource.getSrcDirs.asScala.toSet -- resources).toList.asJava
-            val enabled: Boolean = task.getSourceLevelDebugging.get()
-            task.getSourceDirectories.setFrom(if enabled then languageDirs else Collections.emptyList[File]())
-        )
-      )
+      // Version-specific roots on this project are added by an earlier afterEvaluate.
+      // Shared directories copied after that are filled in by refreshSourceDirectories.
+      project.afterEvaluate((_: Project) => refreshSourceDirectories(project))
+    )
+
+  // Shared sources can be attached after this project's afterEvaluate, when that
+  // shared project is evaluated later. Replace the list so source-level debugging
+  // sees those directories.
+  def refreshSourceDirectories(project: Project): Unit =
+    Tasks.configureEach(
+      project,
+      classOf[ScalaNativeLinkTask],
+      (task: ScalaNativeLinkTask) =>
+        val sourceSet = Configurations.sourceSet(project, task.isTest)
+        val resources = sourceSet.getResources.getSrcDirs.asScala.toSet
+        val languageDirs: java.util.List[File] =
+          (sourceSet.getAllSource.getSrcDirs.asScala.toSet -- resources).toList.asJava
+        val enabled: Boolean = task.getSourceLevelDebugging.get()
+        task.getSourceDirectories.setFrom(if enabled then languageDirs else Collections.emptyList[File]())
     )
 
   private def inferredBuildTargetName(task: ScalaNativeLinkTask): String = task match
