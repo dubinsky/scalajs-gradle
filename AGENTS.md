@@ -1,7 +1,7 @@
 # scalajs-gradle
 
 This repo's gate is `./gradlew check`.
-CI runs `./gradlew check`.
+CI runs `./gradlew --no-daemon build`.
 A green CI run has taken 21 minutes, and a cold `./gradlew build` takes about 25.
 Wait 40 minutes for `./gradlew check`.
 Block the shell for that whole command.

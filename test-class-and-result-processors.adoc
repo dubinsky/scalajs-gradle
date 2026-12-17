@@ -12,13 +12,18 @@ org.podval.tools.test.run.DefaultTestExecuter.execute:
 
 org.podval.tools.build.TestTask.createTestExecuter:
   org.podval.tools.test.run.TestExecuter.createTestDefinitionProcessor:
-    org.podval.tools.test.run.WriteTestDefinitionProcessor
-      or org.podval.tools.test.run.RunTestDefinitionProcessor
-    org.gradle.api.internal.tasks.testing.worker.ForkingTestDefinitionProcessor
 
-...
+    Scala.js and Scala Native, where tests are not forked:
+      org.podval.tools.test.run.RunTestDefinitionProcessorFactory.createNonForking:
+        org.gradle.api.internal.tasks.testing.worker.WorkerTestDefinitionProcessor
+          org.podval.tools.test.run.RunTestDefinitionProcessor
 
-  org.gradle.api.internal.tasks.testing.worker.WorkerTestDefinitionProcessor
+    JVM, where tests are forked:
+      org.podval.tools.test.run.WriteTestDefinitionProcessor
+        org.gradle.api.internal.tasks.testing.worker.ForkingTestDefinitionProcessor
+          org.gradle.api.internal.tasks.testing.worker.WorkerTestDefinitionProcessor
+            org.podval.tools.test.run.ReadTestDefinitionProcessor
+              org.podval.tools.test.run.RunTestDefinitionProcessor
 ----
 
 == TestResultProcessor

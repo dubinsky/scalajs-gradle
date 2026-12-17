@@ -46,6 +46,13 @@ final class TestProject(
     (daemonArgument ++ Seq("--configuration-cache") ++ extraArguments ++ taskArguments).asJava
 
   def test(commandLineIncludeTestNames: Seq[String]): TestResultsRetriever =
+    runTests(commandLineIncludeTestNames, expectFailure = true)
+
+  // A selection that passes uses `build`. `test` keeps `buildAndFail` for suites that contain expected failures.
+  def testPassing(commandLineIncludeTestNames: Seq[String]): TestResultsRetriever =
+    runTests(commandLineIncludeTestNames, expectFailure = false)
+
+  private def runTests(patterns: Seq[String], expectFailure: Boolean): TestResultsRetriever =
     // With ZIO Test on Scala.js and Scala Native, I get:
     //  The Daemon will expire immediately since the JVM garbage collector is thrashing.
     //  The currently configured max heap space is '512 MiB' and the configured max metaspace is '384 MiB'.
@@ -53,17 +60,16 @@ final class TestProject(
     // and anyway, I need to bump the memory for running on the GitHub CI...
     val javaArgument: Seq[String] = daemonArgument
 
-    val testsArgument: List[String] =
-      if commandLineIncludeTestNames.isEmpty
-      then List.empty
-      else List("--tests", commandLineIncludeTestNames.mkString("\"", ", ", "\""))
+    // One `--tests` flag per pattern. GradleRunner does not run a shell, so quotes would be part of the pattern.
+    val testsArgument: Seq[String] = patterns.flatMap(pattern => Seq("--tests", pattern))
 
     // `javaArgument` already carries the daemon JVM args plus the larger heap. Do not prepend `daemonArgument` again.
-    val testOutput: String = gradleRunner
+    val runner = gradleRunner
       .withArguments((javaArgument ++ Seq("--configuration-cache") ++ extraArguments ++ List("clean", "test", "-i") ++ testsArgument).asJava)
       .forwardOutput
-      .buildAndFail
-      .getOutput
+    val testOutput: String =
+      if expectFailure then runner.buildAndFail.getOutput
+      else runner.build.getOutput
 
     TestResultsRetriever(projectDir)
 
