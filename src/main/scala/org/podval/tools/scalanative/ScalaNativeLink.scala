@@ -50,8 +50,11 @@ final class ScalaNativeLink(
         .withMultithreading(multithreading.toOption)
         .withEmbedResources(embedResources)
         .withSanitizer(ScalaNativeLink.toNative(sanitizer))
+      // sourcesClassPath unpacks jars only. Project directories go on customSourceRoots.
       if sourceLevelDebugging then
-        configured.withSourceLevelDebuggingConfig(SourceLevelDebuggingConfig.enabled)
+        configured.withSourceLevelDebuggingConfig(
+          SourceLevelDebuggingConfig.enabled.withCustomSourceRoots(sourcesClasspath)
+        )
       else configured
 
     Config.empty

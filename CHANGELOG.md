@@ -20,8 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `buildTarget` defaults to `application` when the task is a test or `mainClass` is set, and to `library-dynamic`
   otherwise.
   A static library is named with `.a`, or `.lib` on Windows.
-  When `sourceLevelDebugging` is true, the link passes the task's source directories and
-  `SourceLevelDebuggingConfig.enabled`.
+  When `sourceLevelDebugging` is true, the link passes `SourceLevelDebuggingConfig.enabled` with the task's
+  source directories as custom source roots.
 - Scala Native linker options can be set with `-Porg.podval.tools.scalanative.<name>`.
   `SCALANATIVE_MODE`, `SCALANATIVE_LTO`, `SCALANATIVE_GC`, and `SCALANATIVE_OPTIMIZE` still apply.
   The task property wins, then the Gradle property, then one of those environment variables, then the default.

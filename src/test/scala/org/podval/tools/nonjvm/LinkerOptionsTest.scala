@@ -41,15 +41,24 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
     val project = write("js-task-wins", "js", Seq(taskWins, jsReport))
     val output = project.build(
       "report",
-      "-Porg.podval.tools.scalajs.optimization=Full",
       "-Porg.podval.tools.scalajs.moduleKind=ESModule",
-      "-Porg.podval.tools.scalajs.minify=true"
+      "-Porg.podval.tools.scalajs.minify=true",
+      "-Porg.podval.tools.scalajs.checkIR=false"
     )
+    output should include("OPTIMIZATION Full")
     output should include("MODULE_KIND CommonJSModule")
     output should include("MINIFY false")
-    output should include("CHECK_IR true")
+    output should include("CHECK_IR false")
     output should include("PRODUCTION_MODE true")
     output should include("JS_HEADER // header\\n")
+
+  it should "let a task Fast win over a Full Gradle property" in:
+    val project = write("js-fast-wins", "js", Seq(fastWins, jsReport))
+    val output = project.build("report", "-Porg.podval.tools.scalajs.optimization=Full")
+    output should include("OPTIMIZATION Fast")
+    output should include("CHECK_IR false")
+    output should include("MINIFY false")
+    output should include("PRODUCTION_MODE false")
 
   it should "reject an illegal optimization name" in:
     val project = write("js-invalid", "js", Seq(jsReport))
@@ -82,7 +91,26 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
     selected should include("SOURCE_LEVEL_DEBUGGING true")
     selected should include("COMPILE_OPTIONS -DFOO=1,-O2")
     selected should include("OUTPUT libnative-defaults-debug.a")
-    selected should not include "SOURCE_DIRS 0"
+
+  it should "see sourceLevelDebugging set on the task" in:
+    val project = TestProject(Seq("linker-options", "mixed-debug"))
+    val writer = project.writer(None)
+    writer.writeSettings(Seq(
+      Fragments.settingsManagement,
+      Fragments.rootProjectName("mixed-debug"),
+      Fragments.includeScalaJsPluginBuild,
+      "include 'native'"
+    ))
+    writer.writeBuild(Seq(
+      Fragments.applyScalaJsPlugin,
+      Fragments.scalaVersion(scala3),
+      debugScript,
+      mixedReport
+    ))
+    java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("native/src/main/scala-3"))
+    val output = project.buildWithoutConfigurationCache("report")
+    output should include("SOURCE_LEVEL_DEBUGGING true")
+    output should include("scala-3")
 
   it should "reject an illegal build target" in:
     val project = write("native-invalid", "native", Seq(nativeReport))
@@ -109,9 +137,34 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
 
   private def taskWins: String =
     """link {
+      |  optimization = 'Full'
       |  moduleKind = 'CommonJSModule'
       |  minify = false
       |  jsHeader = "// header\n"
+      |}
+      |""".stripMargin
+
+  private def fastWins: String =
+    """link {
+      |  optimization = 'Fast'
+      |}
+      |""".stripMargin
+
+  private def debugScript: String =
+    """project(':native') {
+      |  link {
+      |    sourceLevelDebugging = true
+      |  }
+      |}
+      |""".stripMargin
+
+  private def mixedReport: String =
+    """tasks.register('report') {
+      |  doLast {
+      |    def linked = project(':native').tasks.named('link').get()
+      |    println('SOURCE_LEVEL_DEBUGGING ' + linked.sourceLevelDebugging.get())
+      |    println('SOURCE_NAMES ' + linked.sourceDirectories.files.collect { it.name }.sort().join(','))
+      |  }
       |}
       |""".stripMargin
 
@@ -148,6 +201,7 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       |    'SANITIZER ' + linked.sanitizer.get(),
       |    'SOURCE_LEVEL_DEBUGGING ' + linked.sourceLevelDebugging.get(),
       |    'SOURCE_DIRS ' + linked.sourceDirectories.files.size(),
+      |    'SOURCE_NAMES ' + linked.sourceDirectories.files.collect { it.name }.sort().join(','),
       |    'COMPILE_OPTIONS ' + linked.compileOptions.get().join(','),
       |    'OUTPUT ' + linked.outputFile.name,
       |    'TEST_BUILD_TARGET ' + testLinked.buildTarget.get()

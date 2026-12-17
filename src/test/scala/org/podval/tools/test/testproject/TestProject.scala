@@ -72,6 +72,12 @@ final class TestProject(
     .build
     .getOutput
 
+  def buildWithoutConfigurationCache(taskArguments: String*): String = gradleRunner
+    .withArguments((daemonArgument ++ taskArguments).asJava)
+    .forwardOutput
+    .build
+    .getOutput
+
   def build(taskArguments: String*): String = gradleRunner
     .withArguments(arguments(taskArguments))
     .forwardOutput

@@ -141,12 +141,6 @@ object ScalaNativeLinkTask:
           envKey = None
         )
         task.getTargetOsName.set(providers.systemProperty("os.name").orElse(""))
-        val sourceSet = Configurations.sourceSet(project, task.isTest)
-        val resources = sourceSet.getResources.getSrcDirs.asScala.toSet
-        val languageDirs: java.util.List[File] =
-          (sourceSet.getAllSource.getSrcDirs.asScala.toSet -- resources).toList.asJava
-        val enabled: Boolean = task.getSourceLevelDebugging.get()
-        task.getSourceDirectories.setFrom(if enabled then languageDirs else Collections.emptyList[File]())
     )
     Tasks.configureEach(project, classOf[Main], (task: Main) => task.getProjectName.set(projectName))
     Tasks.configureEach(project, classOf[Test], (task: Test) => task.getProjectName.set(projectName))
@@ -163,6 +157,20 @@ object ScalaNativeLinkTask:
             evaluatedProviders,
             evaluatedProviders.provider(() => inferredBuildTargetName(task))
           )
+      )
+      // Version-specific source directories are added by a later afterEvaluate.
+      project.afterEvaluate((_: Project) =>
+        Tasks.configureEach(
+          project,
+          classOf[ScalaNativeLinkTask],
+          (task: ScalaNativeLinkTask) =>
+            val sourceSet = Configurations.sourceSet(project, task.isTest)
+            val resources = sourceSet.getResources.getSrcDirs.asScala.toSet
+            val languageDirs: java.util.List[File] =
+              (sourceSet.getAllSource.getSrcDirs.asScala.toSet -- resources).toList.asJava
+            val enabled: Boolean = task.getSourceLevelDebugging.get()
+            task.getSourceDirectories.setFrom(if enabled then languageDirs else Collections.emptyList[File]())
+        )
       )
     )
 

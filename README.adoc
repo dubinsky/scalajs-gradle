@@ -1326,7 +1326,7 @@ otherwise.
 `library-static` writes `lib<project>-<mode>.a`, or `<project>-<mode>.lib` on Windows.
 `library-dynamic` writes `lib<project>-<mode>.so`, `.dylib` on macOS, or `.dll` on Windows.
 A test adds `-test` before the extension.
-`sourceLevelDebugging` passes `SourceLevelDebuggingConfig.enabled` and the task's Scala and Java source directories.
+`sourceLevelDebugging` passes `SourceLevelDebuggingConfig.enabled` and the task's Scala and Java source directories as custom source roots.
 Those directories are a task input only when the flag is true.
 
 A value set on the task wins.

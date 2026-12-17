@@ -1,7 +1,7 @@
 package org.podval.tools.scalajs
 
 import org.gradle.api.{NamedDomainObjectContainer, Project}
-import org.gradle.api.provider.{ListProperty, Property, Provider}
+import org.gradle.api.provider.{ListProperty, Property}
 import org.gradle.api.tasks.{CacheableTask, Input, Nested, OutputDirectory, OutputFile}
 import org.podval.tools.nonjvm.{LinkTask, Named}
 import org.podval.tools.util.Tasks
@@ -83,17 +83,27 @@ object ScalaJSLinkTask:
         PrettyPrint.convention(task.getPrettyPrint, providers)
         SourceMap.convention(task.getSourceMap, providers)
         JsHeader.convention(task.getJsHeader, providers)
-        val full: Provider[java.lang.Boolean] =
-          task.getOptimization.map(name => java.lang.Boolean.valueOf(name == Optimization.Full.name))
-        CheckIR.convention(task.getCheckIR, providers, full)
-        ProductionMode.convention(task.getProductionMode, providers, full)
-        Minify.convention(task.getMinify, providers, full)
         Named.listConvention(
           task.getSmallModulesFor,
           providers,
           gradlePropertyName = "org.podval.tools.scalajs.smallModulesFor",
           envKey = Some("SCALAJS_SMALL_MODULES_FOR")
         )
+    )
+    // The build script sets optimization after configureEach. Read it then, so Full
+    // still turns on minify, checkIR, and productionMode. An explicit value still wins.
+    project.afterEvaluate((_: Project) =>
+      val evaluated = project.getProviders
+      Tasks.configureEach(
+        project,
+        classOf[ScalaJSLinkTask],
+        (task: ScalaJSLinkTask) =>
+          val full = java.lang.Boolean.valueOf(task.getOptimization.get() == Optimization.Full.name)
+          val fallback = evaluated.provider(() => full)
+          CheckIR.convention(task.getCheckIR, evaluated, fallback)
+          ProductionMode.convention(task.getProductionMode, evaluated, fallback)
+          Minify.convention(task.getMinify, evaluated, fallback)
+      )
     )
 
   @CacheableTask
