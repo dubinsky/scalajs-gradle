@@ -1,4 +1,5 @@
 name: Publish
+run-name: Publish ${{ inputs.tag }} portal
 
 on:
   workflow_dispatch:
