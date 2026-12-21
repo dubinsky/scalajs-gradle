@@ -6,7 +6,7 @@ on:
   pull_request:
     types: [opened, reopened, edited, synchronize]
 jobs:
-  build:
+  legacy:
     name: "Build"
     runs-on: ubuntu-latest
 
@@ -24,3 +24,11 @@ jobs:
       - name: "Build and test"
         working-directory: ${{ steps.composites.outputs.working-directory }}
         run: ./gradlew --no-daemon build
+
+  build:
+    name: Build
+    permissions:
+      contents: read
+    uses: dubinsky/podval-gradle/.github/workflows/ci.yml@6837f7073ec8dda9687bc42f573e5e8d1b469b2b # v0.9.0
+    with:
+      gradle-arguments: "--no-daemon build"
