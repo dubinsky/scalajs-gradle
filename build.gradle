@@ -14,6 +14,16 @@ group = 'org.podval.tools'
 version = version_plugin
 description = 'Gradle plugin for cross-compiling to JVM, Scala.js and Scala Native'
 
+podvalPublish {
+  orgName = 'Podval Group'
+  orgUrl = 'https://www.podval.org'
+  developerId = 'dub'
+  developerName = 'Leonid Dubinsky'
+  developerEmail = 'dub@podval.org'
+  developerUrl = 'https://dub.podval.org'
+  developerTimezone = '-5'
+}
+
 scala.scalaVersion = version_scala
 
 dependencies {
