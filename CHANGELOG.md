@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- The weekly dependency-updates job can run executable `.podval/dependency-updates`.
+  That hook applies leftover report rows whose versions live on Scala owners, then runs
+  `writeVersions` and `VersionsWriterTest`.
 - Pushing a `v*` tag no longer starts Gradle Plugin Portal publication.
   `publish.yaml` (`workflow_dispatch` on `master`) is the publishing entry.
 - An invalid boolean Gradle property or environment variable fails with `Invalid <name> '<value>'.`
