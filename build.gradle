@@ -128,3 +128,15 @@ tasks.register('writeVersions', JavaExec) {
   mainClass = 'org.podval.tools.backend.VersionsWriter'
   dependsOn tasks.named('classes')
 }
+
+def testDependencyUpdatesHook = tasks.register('testDependencyUpdatesHook', Exec) {
+  group = 'verification'
+  description = 'Runs .podval/dependency_updates_test.py.'
+  workingDir = layout.projectDirectory.asFile
+  commandLine 'python3', '.podval/dependency_updates_test.py'
+  inputs.file(layout.projectDirectory.file('.podval/dependency-updates'))
+  inputs.file(layout.projectDirectory.file('.podval/dependency_updates_test.py'))
+}
+tasks.named('check') {
+  dependsOn(testDependencyUpdatesHook)
+}
