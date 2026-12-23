@@ -36,7 +36,7 @@
 // INCLUDED ATTRIBUTES
 
 image:https://github.com/dubinsky/scalajs-gradle/actions/workflows/CI.yaml/badge.svg[]
-image:https://img.shields.io/badge/Version-{version-plugin}-black[]
+image:https://img.shields.io/gradle-plugin-portal/v/org.podval.tools.scala[Gradle Plugin Portal,link=https://plugins.gradle.org/plugin/org.podval.tools.scala]
 image:https://img.shields.io/badge/Gradle-{attribute-gradleVersionForBadge}-blue?logo=gradle[]
 image:https://img.shields.io/badge/Scala.js-{version-scalajs}-blue[]
 image:https://img.shields.io/badge/Scala_Native-{version-scalanative}-blue[]
