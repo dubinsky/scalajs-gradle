@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- README uses a live Gradle Plugin Portal badge. Install snippets keep `{version-plugin}`.
 - The weekly dependency-updates job can run executable `.podval/dependency-updates`.
   That hook applies leftover report rows whose versions live on Scala owners, then runs
   `writeVersions` and `VersionsWriterTest`.

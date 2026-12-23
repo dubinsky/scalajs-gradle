@@ -21,11 +21,12 @@ Version names in `gradle.properties` and in the README attribute block come from
 `org.podval.tools.backend.VersionsWriter`.
 That object names the Gradle version, the plugin version, the dependency versions, and the test-framework versions (`TestFramework.all`,
 plus the Specs2 lines).
-`VersionsWriter.main` writes the two files.
-There is no Gradle task for it.
+`./gradlew writeVersions` runs `VersionsWriter` and writes the two files.
 `VersionsWriterTest` fails when the files drift.
 Do not hand-edit those lines.
-Change the version on the object that owns it, then run `VersionsWriter`.
+Change the version on the object that owns it, then run `./gradlew writeVersions`.
+README install snippets keep `{version-plugin}` so a reader can copy a published plugin version.
+A plugin-version change still runs `writeVersions`.
 `ScalaBinaryVersion` repeats its `versionDefault` values in `cross-compile-example` `settings.gradle`.
 `VersionsWriter` does not write that file.
 Update that map in the same commit that changes a `versionDefault`.
