@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   `moduleKind` is not `NoModule`. `run` and `test` still reject that combination.
 - Two `scala-library` versions on `implementation` fail and name both versions.
   A single library, including two declarations of the same version, is unchanged.
+  Classpath lookup still takes the first match: the plugin classpath can contain both Scala 3 and Scala 2.13 libraries.
 - FreeBSD does not download a Node.js distribution. `nodejs.org` has no FreeBSD build.
   An unset Node version uses `node` and `npm` on `PATH`. A set version, or a missing `PATH` Node, fails with that reason.
   An unknown CPU is reported as the detected architecture. Bare `arm` maps to `armv7l`.
