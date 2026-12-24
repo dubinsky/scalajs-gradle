@@ -2,7 +2,7 @@
 
 This repo's gate is `./gradlew check`.
 GitHub CI covers that gate with `./gradlew --no-daemon build`.
-Do not run `./gradlew check` locally before opening a draft pull request.
+Do not run `./gradlew check`, `./gradlew build`, or `./gradlew --no-daemon build` locally before opening a draft pull request.
 Run targeted local checks and tests while iterating.
 A green CI run has taken 21 minutes, and a cold `./gradlew build` takes about 25.
 When `./gradlew check` is run locally — a desktop run, or debugging a CI failure — wait 40 minutes.
