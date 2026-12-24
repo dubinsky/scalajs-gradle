@@ -31,7 +31,7 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
     val project = mixedProject("cli-string-srcdir", ideaActive = false, extraSharedSrcDir = true)
     val output = project.build("report")
     output should cacheStored
-    hasDir(output, "CONFIG_SCALA", "shared/src/main/scala-extra") shouldBe true
+    hasDir(output, "CONFIG_SCALA", "shared/src/main/common") shouldBe true
     compiled(project, "shared/Extra.class") shouldBe true
     compiled(project, "jvm/Use.class") shouldBe true
 
@@ -90,7 +90,7 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
     Files.write(File(testProject.projectDir, "jvm/build.gradle"), "")
     Files.write(
       File(testProject.projectDir, "shared/build.gradle"),
-      if extraSharedSrcDir then "sourceSets.main.scala.srcDir 'src/main/scala-extra'\n" else ""
+      if extraSharedSrcDir then "sourceSets.main.scala.srcDir 'src/main/common'\n" else ""
     )
     Files.write(
       File(testProject.projectDir, "shared/src/main/scala/shared/Shared.scala"),
@@ -128,7 +128,7 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
     )
     if extraSharedSrcDir then
       Files.write(
-        File(testProject.projectDir, "shared/src/main/scala-extra/shared/Extra.scala"),
+        File(testProject.projectDir, "shared/src/main/common/shared/Extra.scala"),
         """package shared
           |
           |object Extra:
