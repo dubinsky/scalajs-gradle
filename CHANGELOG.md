@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Default Node.js is 26.15.1.
 - Scala.js `run` and `test` follow `moduleKind` and `useWebAssembly` from the paired link task even when the run or test
   task is configured first.
 - A mixed backend that sets its own Scala version compiles only that version's `scala-` and `resources-` roots.

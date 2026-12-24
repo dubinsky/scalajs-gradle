@@ -34,6 +34,6 @@ class NodeClassifierTest extends AnyFlatSpec, Matchers:
     missingPath.getMessage should include("does not publish a FreeBSD distribution")
 
     val explicitVersion: IllegalArgumentException = intercept[IllegalArgumentException] {
-      NodeInstaller.requirePathNode(version = Some(Version("26.13.1")), pathNodePresent = true)
+      NodeInstaller.requirePathNode(version = Some(Version("26.15.1")), pathNodePresent = true)
     }
     explicitVersion.getMessage should include("does not publish a FreeBSD distribution")
