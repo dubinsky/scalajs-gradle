@@ -126,7 +126,6 @@ final class ScalaJSLink(
       Files.writeBytes(reportBinFile, Report.serialize(report))
     catch
       case e: LinkingException =>
-        //e.printStackTrace()
         abort(s"ScalaJS link error: ${e.getMessage}")
 
 object ScalaJSLink:
