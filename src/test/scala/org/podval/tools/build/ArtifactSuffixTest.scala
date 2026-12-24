@@ -168,6 +168,43 @@ class ArtifactSuffixTest extends AnyFlatSpec, Matchers, TableDrivenPropertyCheck
       "<artifactId>custom</artifactId>"
     )
 
+  "artifactId equal to archivesName" should "gain the suffix" in :
+    val project: TestProject = writeProject(
+      caseName = "jvm-scala3-archives-artifactid",
+      backend = JvmBackend,
+      scalaVersion = scala3,
+      turnSuffixOff = false,
+      extraPluginIds = Seq("maven-publish"),
+      extraBuild = Seq(
+        """publishing {
+          |  publications {
+          |    library(MavenPublication) {
+          |      from components.java
+          |      artifactId = 'mylib'
+          |    }
+          |  }
+          |}
+          |java.withSourcesJar()
+          |""".stripMargin
+      ),
+      archivesName = Some("mylib")
+    )
+
+    project.build(
+      "clean",
+      "jar",
+      "generatePomFileForLibraryPublication",
+      "generateMetadataFileForLibraryPublication"
+    )
+
+    File(project.projectDir, s"build/libs/mylib_3-$version.jar").isFile shouldBe true
+    read(project, "build/publications/library/pom-default.xml") should include(
+      "<artifactId>mylib_3</artifactId>"
+    )
+    read(project, "build/publications/library/module.json") should include(
+      """"module": "mylib_3""""
+    )
+
   "Gradle plugin publications" should "suffix archivesName and leave the marker id alone" in :
     val project: TestProject = writeProject(
       caseName = "gradle-plugin-archives",

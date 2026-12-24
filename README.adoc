@@ -315,7 +315,8 @@ With the default `useArtifactSuffix`, the published id is `mylib` plus `scalaBac
 `mylib_2.13`, `mylib_2.12`, a full version such as `mylib_3.8.0-RC1` for a non-release, and `_sjs1` or `_native0.5`
 ahead of that on those backends.
 `useArtifactSuffix = false` publishes `mylib` and writes the jar without that suffix.
-An `artifactId` set to something other than the project name is left as written.
+An `artifactId` equal to the project name or to `archivesName` is published as `archivesName` plus the suffix.
+Any other `artifactId` is left as written.
 
 A second Scala 3, the newest before 3.8, still uses `scala-library`.
 That `versionDefault` is `3.7.4`.
@@ -502,9 +503,10 @@ The extension exposes:
   When the value is omitted or `true`, the main jar, the sources jar, and the javadoc jar use `base.archivesName` plus
   `suffix`.
   `base.archivesName` defaults to the project name.
-  A Maven publication whose `artifactId` is still the project name is published as that same string.
+  A Maven publication whose `artifactId` is still the project name, or equal to `archivesName`, is published as
+  `archivesName` plus `suffix`.
   When the value is `false`, those jars and that `artifactId` use `base.archivesName` and no suffix.
-  An `artifactId` that is not the project name is left as written.
+  Any other `artifactId` is left as written.
   Scala.js and Scala Native jars do not get a `js` or `native` appendix in either mode.
   `suffix` remains the suffix used in dependency notation and does not follow this flag.
 
