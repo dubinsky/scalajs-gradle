@@ -12,7 +12,7 @@ class MixedProjectLayoutTest extends AnyFlatSpec, Matchers:
       includes = Seq("js", "jvm"),
       extraDirectories = Seq("shared-js", "js-native")
     )
-    val output = project.build("--info", "help")
+    val output = project.buildWithoutConfigurationCache("--info", "help")
     output should include("using Scala backends")
     output should include("Scala.js")
     output should include("JVM")
@@ -23,7 +23,7 @@ class MixedProjectLayoutTest extends AnyFlatSpec, Matchers:
       includes = Seq("js", "native", "js-native"),
       extraDirectories = Seq.empty
     )
-    val output = project.build("--info", ":js:help")
+    val output = project.buildWithoutConfigurationCache("--info", ":js:help")
     output should include("using Scala backends")
     output should include("[+js-native]")
 
