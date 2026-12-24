@@ -28,18 +28,23 @@ trait JvmDependency extends Dependency:
     version = version
   )
 
-  final def findInConfiguration(configuration: Configuration): Option[DependencyVersion] = configuration
+  final def findInConfiguration(configuration: Configuration): Option[DependencyVersion] =
+    findAllInConfiguration(configuration).headOption
+
+  final def findAllInConfiguration(configuration: Configuration): Seq[DependencyVersion] = configuration
     .getDependencies
     .asScala
-    .toSet
+    .toSeq
     .map(Artifact.fromDependency)
     .flatMap(find)
-    .headOption
 
-  final def findInClasspath(classpath: Iterable[File]): Option[DependencyVersion] = classpath
+  final def findInClasspath(classpath: Iterable[File]): Option[DependencyVersion] =
+    findAllInClasspath(classpath).headOption
+
+  final def findAllInClasspath(classpath: Iterable[File]): Seq[DependencyVersion] = classpath
+    .toSeq
     .map(Artifact.fromFile)
     .flatMap(find)
-    .headOption
 
   private def find(artifact: Artifact): Option[DependencyVersion] = artifact
     .version

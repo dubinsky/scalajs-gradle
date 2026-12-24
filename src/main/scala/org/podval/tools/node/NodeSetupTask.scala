@@ -3,7 +3,7 @@ package org.podval.tools.node
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.{ArchiveOperations, DirectoryProperty, FileSystemOperations, RegularFileProperty}
 import org.gradle.api.provider.ListProperty
-import org.gradle.api.tasks.{Input, InputFile, Internal, PathSensitive, PathSensitivity, TaskAction}
+import org.gradle.api.tasks.{Input, InputFile, Internal, Optional, PathSensitive, PathSensitivity, TaskAction}
 import org.gradle.work.DisableCachingByDefault
 import org.podval.tools.build.Version
 import scala.jdk.CollectionConverters.ListHasAsScala
@@ -18,11 +18,14 @@ abstract class NodeSetupTask extends DefaultTask with NodeProjectTask:
 
   // Resolved during configuration, including when node is already on PATH, so execution can unpack it
   // if that node is gone. The file is an input: deleting it from the Gradle cache reruns the task.
+  // FreeBSD leaves this unset when PATH already has node and npm.
+  @Optional
   @InputFile
   @PathSensitive(PathSensitivity.ABSOLUTE)
   def getDistributionArchive: RegularFileProperty
 
   // Directory the archive unpacks into. Computed with the configuration-time classifier.
+  // Unset on FreeBSD when the distribution is not resolved.
   @Internal def getInstallRoot: DirectoryProperty
 
   @Internal def getSystemNode: RegularFileProperty
@@ -51,11 +54,14 @@ abstract class NodeSetupTask extends DefaultTask with NodeProjectTask:
           npm = getSystemNpm.get.getAsFile
         ))
       else None
+    val installRoot: File =
+      if getInstallRoot.isPresent then getInstallRoot.get.getAsFile
+      else File(getGradleUserHomeDir.get, NodeInstaller.cacheDirectory)
     NodeInstaller
       .materialize(
         version = Version(getVersion),
         gradleUserHomeDir = getGradleUserHomeDir.get,
-        installRoot = getInstallRoot.get.getAsFile,
+        installRoot = installRoot,
         systemNode = systemNode,
         archive = archive,
         archiveOperations = getArchiveOperations,

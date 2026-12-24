@@ -42,7 +42,9 @@ abstract class NodeExtension @Inject(project: Project):
     task.getVersion.convention(getVersion)
     task.getNodeProjectRoot.convention(nodeProjectRoot)
     NodeInstaller.prepare(project.getProviders)
-    NodeInstaller.classifier.foreach(task.getNodeClassifier.set)
+    // FreeBSD has no distribution classifier. PATH node is resolved later if a download is not required.
+    if NodeInstaller.distributionSupported then
+      NodeInstaller.classifier.foreach(task.getNodeClassifier.set)
     task match
       case setupTask: NodeSetupTask =>
         setupTask.getSetupStamp.set(project.getLayout.getBuildDirectory.file("node/setup.stamp"))
