@@ -30,7 +30,8 @@ class TestExecuter(
   workerLeaseService,
   maxWorkerCount,
   clock,
-  testFilter
+  testFilter,
+  runOnCallerThread = testsCanNotBeForked
 ):
   override def execute(
     testExecutionSpec: JvmTestExecutionSpec,
