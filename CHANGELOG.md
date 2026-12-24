@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- A mixed backend that sets its own Scala version compiles only that version's `scala-` and `resources-` roots.
 - Scala.js `link` and `linkTest` fail when the paired `run` or `test` uses `jsEnv = 'Node.js+DOM'` and
   `moduleKind` is not `NoModule`. `run` and `test` still reject that combination.
 - A Maven publication whose `artifactId` equals `base.archivesName` uses that name plus the artifact suffix,

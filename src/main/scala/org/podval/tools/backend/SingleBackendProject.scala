@@ -6,6 +6,7 @@ import org.podval.tools.build.{Backend, ScalaBinaryVersion}
 import org.podval.tools.nonjvm.ScalaCompiles
 import org.podval.tools.scalanative.ScalaNativeLinkTask
 import org.podval.tools.util.Strings
+import java.io.File
 
 final class SingleBackendProject(
   project: Project,
@@ -44,8 +45,8 @@ final class SingleBackendProject(
 
     val extension: BackendExtension = BackendExtension.get(project)
     val projectScalaLibrary = extension.getScalaLibrary
-    // A single-backend project is not a mixed child, so nothing else attaches scala-x.
-    // Mixed children already queue this scan; adding the directories again is idempotent.
+    // Scan this project's Scala version. Shared copies attach matching sibling roots after this
+    // when the share is evaluated later.
     addVersionSpecificSourcesNow(projectScalaLibrary.scalaVersion)
     ScalaCompiles.configureJavaOutputVersion(
       project,
@@ -76,10 +77,16 @@ final class SingleBackendProject(
   private def addSharedSources(shared: Project): Unit =
     def add(): Unit = addSources: (sourceSetGetter, _, directorySetGetter) =>
       IntelliJSharedSources.directories(directorySetGetter(sourceSetGetter(shared)))
+        .filterNot(SingleBackendProject.isVersionSpecific)
 
     def attach(): Unit =
-      if !isRunningInIntelliJ then add()
-      else IntelliJSharedSources.defer(project, shared, add)
+      def addAndScan(): Unit =
+        add()
+        // Shared version-specific roots stay on the share. This backend adds the siblings
+        // that match its own Scala version.
+        addVersionSpecificSourcesNow(BackendExtension.get(project).getScalaLibrary.scalaVersion)
+      if !isRunningInIntelliJ then addAndScan()
+      else IntelliJSharedSources.defer(project, shared, () => addAndScan())
       ScalaNativeLinkTask.refreshSourceDirectories(project)
 
     // afterEvaluate throws once the project is evaluated.
@@ -87,3 +94,7 @@ final class SingleBackendProject(
     // Their version-specific roots were attached before this callback.
     if shared.getState.getExecuted then attach()
     else shared.afterEvaluate(_ => attach())
+
+object SingleBackendProject:
+  private def isVersionSpecific(directory: File): Boolean =
+    directory.getName.startsWith("scala-") || directory.getName.startsWith("resources-")
