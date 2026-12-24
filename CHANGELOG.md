@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 - Default Node.js is 26.15.1.
+- The weekly dependency-updates hook tracks the latest stable Node.js release from `nodejs.org/dist/index.json`,
+  including a new stable major, and rewrites `NodeInstaller.versionDefault`.
+  Resolution-only configurations report `scalajs-dom`, `junit-interface`, Specs2 for Scala 2.13, and Scala 2.12/2.13
+  so those consumer defaults can move with the same pull request.
 - Scala.js `run` and `test` follow `moduleKind` and `useWebAssembly` from the paired link task even when the run or test
   task is configured first.
 - A mixed backend that sets its own Scala version compiles only that version's `scala-` and `resources-` roots.
