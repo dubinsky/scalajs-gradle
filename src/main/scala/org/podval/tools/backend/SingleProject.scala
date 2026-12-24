@@ -15,6 +15,11 @@ abstract class SingleProject(project: Project) extends BackendProject(project):
   // Call this from inside the project's own afterEvaluate.
   // A callback registered there runs too late for children that copy these directories.
   final def addVersionSpecificSourcesNow(scalaVersion: ScalaVersion): Unit =
+    addVersionSpecificSourcesNow(scalaVersion, Seq.empty)
+
+  // extraParents are shared source parents whose version-specific directories were not copied.
+  // A share can have resources-3 and no plain resources directory.
+  final def addVersionSpecificSourcesNow(scalaVersion: ScalaVersion, extraParents: Seq[File]): Unit =
     val version: Version = scalaVersion.version
     val versionSuffixes: Seq[String] = 1
       .to(version.length)
@@ -31,8 +36,8 @@ abstract class SingleProject(project: Project) extends BackendProject(project):
         val directorySet: SourceDirectorySet = directorySetGetter(sourceSet)
         val owned: Seq[File] = Files.listDirectories(File(srcDirectory, sourceSet.getName))
         // A srcDir of ../shared/src/main/scala also takes ../shared/src/main/scala-3.
-        val siblings: Seq[File] = directorySet.getSrcDirs.asScala.toSeq
-          .flatMap(dir => Option(dir.getParentFile))
+        val siblings: Seq[File] = (directorySet.getSrcDirs.asScala.toSeq
+          .flatMap(dir => Option(dir.getParentFile)) ++ extraParents)
           .flatMap(Files.listDirectories)
         (owned ++ siblings)
           .distinct

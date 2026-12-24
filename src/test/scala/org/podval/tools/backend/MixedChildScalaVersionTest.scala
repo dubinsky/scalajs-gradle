@@ -27,6 +27,18 @@ class MixedChildScalaVersionTest extends AnyFlatSpec, Matchers:
     jvmPaths.exists(_.endsWith("shared/src/main/scala-3")) shouldBe true
     jvmPaths.exists(_.endsWith("shared/src/main/scala-2.13")) shouldBe false
 
+    val jsResources = sourcePaths(output, "JS_RESOURCE_PATHS")
+    jsResources.exists(isParentResource(_, "2.13")) shouldBe true
+    jsResources.exists(isParentResource(_, "3")) shouldBe false
+    jsResources.exists(_.endsWith("shared/src/main/resources-2.13")) shouldBe true
+    jsResources.exists(_.endsWith("shared/src/main/resources-3")) shouldBe false
+
+    val jvmResources = sourcePaths(output, "JVM_RESOURCE_PATHS")
+    jvmResources.exists(isParentResource(_, "3")) shouldBe true
+    jvmResources.exists(isParentResource(_, "2.13")) shouldBe false
+    jvmResources.exists(_.endsWith("shared/src/main/resources-3")) shouldBe true
+    jvmResources.exists(_.endsWith("shared/src/main/resources-2.13")) shouldBe false
+
   private def mixedProject: TestProject =
     val testProject: TestProject = TestProject(Seq("mixed-child-scala", "override"))
     val writer = testProject.writer(None)
@@ -116,7 +128,12 @@ class MixedChildScalaVersionTest extends AnyFlatSpec, Matchers:
         |}
         |""".stripMargin
     )
-
+    // No plain resources directory: the backend must still attach the matching resources- root.
+    Files.write(File(root, "src/main/resources-3/Parent.properties"), "3\n")
+    Files.write(File(root, "src/main/resources-2.13/Parent.properties"), "2.13\n")
+    Files.write(File(root, "shared/src/main/resources-3/Shared.properties"), "3\n")
+    Files.write(File(root, "shared/src/main/resources-2.13/Shared.properties"), "2.13\n")
+ 
   private def sourcePaths(output: String, label: String): Set[String] =
     output.linesIterator
       .find(_.startsWith(label))
@@ -126,13 +143,23 @@ class MixedChildScalaVersionTest extends AnyFlatSpec, Matchers:
       .split(',')
       .toSet
 
+  private def isParentResource(path: String, suffix: String): Boolean =
+    path.endsWith(s"/src/main/resources-$suffix") &&
+      !path.contains("/shared/") &&
+      !path.contains("/js/") &&
+      !path.contains("/jvm/")
+
   private def report: String =
     """tasks.register('report')
       |gradle.projectsEvaluated {
-      |  def paths = { projectPath ->
+      |  def scalaPaths = { projectPath ->
       |    project(projectPath).sourceSets.main.scala.srcDirs.collect { it.path }.sort().join(',')
       |  }
-      |  def text = 'JS_SOURCE_PATHS ' + paths(':js') + '\nJVM_SOURCE_PATHS ' + paths(':jvm')
+      |  def resourcePaths = { projectPath ->
+      |    project(projectPath).sourceSets.main.resources.srcDirs.collect { it.path }.sort().join(',')
+      |  }
+      |  def text = 'JS_SOURCE_PATHS ' + scalaPaths(':js') + '\nJVM_SOURCE_PATHS ' + scalaPaths(':jvm') +
+      |    '\nJS_RESOURCE_PATHS ' + resourcePaths(':js') + '\nJVM_RESOURCE_PATHS ' + resourcePaths(':jvm')
       |  tasks.named('report').configure {
       |    def captured = text
       |    doLast { println(captured) }
