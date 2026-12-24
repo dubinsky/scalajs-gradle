@@ -7,7 +7,10 @@
 org.podval.tools.test.run.DefaultTestExecuter.execute:
   org.gradle.api.internal.tasks.testing.processors.PatternMatchTestDefinitionProcessor
   org.gradle.api.internal.tasks.testing.processors.RunPreviousFailedFirstTestDefinitionProcessor
-  org.gradle.api.internal.tasks.testing.processors.MaxNParallelTestDefinitionProcessor
+    JVM, where tests are forked:
+      org.gradle.api.internal.tasks.testing.processors.MaxNParallelTestDefinitionProcessor
+    Scala.js and Scala Native, where tests are not forked (`runOnCallerThread`):
+      MaxNParallelTestDefinitionProcessor is skipped; tests run on the Gradle task thread
   org.gradle.api.internal.tasks.testing.processors.RestartEveryNTestDefinitionProcessor
 
 org.podval.tools.build.TestTask.createTestExecuter:
