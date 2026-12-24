@@ -12,8 +12,10 @@ class MixedProjectLayoutTest extends AnyFlatSpec, Matchers:
       includes = Seq("js", "jvm"),
       extraDirectories = Seq("shared-js", "js-native")
     )
-    val output = project.build("help")
-    output should include("BUILD SUCCESSFUL")
+    val output = project.build("--info", "help")
+    output should include("using Scala backends")
+    output should include("Scala.js")
+    output should include("JVM")
 
   "an included partial share" should "still be classified" in:
     val project = mixedProject(
@@ -21,7 +23,9 @@ class MixedProjectLayoutTest extends AnyFlatSpec, Matchers:
       includes = Seq("js", "native", "js-native"),
       extraDirectories = Seq.empty
     )
-    project.build("help") should include("BUILD SUCCESSFUL")
+    val output = project.build("--info", ":js:help")
+    output should include("using Scala backends")
+    output should include("[+js-native]")
 
   "an included invalid share name" should "fail on the mixed parent" in:
     val project = mixedProject(
