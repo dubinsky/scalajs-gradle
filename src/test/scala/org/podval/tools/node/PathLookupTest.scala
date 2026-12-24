@@ -31,7 +31,25 @@ class PathLookupTest extends AnyFlatSpec, Matchers:
     val npm: File = File(bin, "npm.cmd")
     Files.write(node, "node")
     Files.write(npm, "npm")
+    node.setExecutable(true)
+    npm.setExecutable(true)
 
     PathLookup.find("node.exe", bin.getAbsolutePath).map(_.getAbsolutePath) shouldBe Some(node.getAbsolutePath)
     PathLookup.find("npm.cmd", bin.getAbsolutePath).map(_.getAbsolutePath) shouldBe Some(npm.getAbsolutePath)
     PathLookup.find("node", bin.getAbsolutePath).map(_.getAbsolutePath) shouldBe None
+
+  it should "skip a non-executable file and keep walking PATH" in:
+    val root: File = JFiles.createTempDirectory("node-path-order").toFile
+    val first: File = File(root, "first")
+    val second: File = File(root, "second")
+    first.mkdirs()
+    second.mkdirs()
+    val shadowed: File = File(first, "node")
+    val real: File = File(second, "node")
+    Files.write(shadowed, "not executable")
+    Files.write(real, "node")
+    shadowed.setExecutable(false)
+    real.setExecutable(true)
+
+    val path: String = s"${first.getAbsolutePath}${File.pathSeparator}${second.getAbsolutePath}"
+    PathLookup.find("node", path).map(_.getAbsolutePath) shouldBe Some(real.getAbsolutePath)
