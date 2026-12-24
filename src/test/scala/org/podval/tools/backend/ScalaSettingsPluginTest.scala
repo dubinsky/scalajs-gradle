@@ -17,10 +17,10 @@ class ScalaSettingsPluginTest extends AnyFlatSpec, Matchers:
     val buildFile: File = File(testProject.projectDir, "build.gradle")
     org.podval.tools.util.Files.write(
       buildFile,
-      org.podval.tools.util.Files.read(buildFile).mkString("\n") + "\nnodeSetup { version = '26.13.1' }\n"
+      org.podval.tools.util.Files.read(buildFile).mkString("\n") + "\nnodeSetup { version = '26.15.1' }\n"
     )
     // --info shows the resolution line. A later run does not repeat the lifecycle "Setting up" line.
-    testProject.build("nodeSetup", "--info") should include("26.13.1")
+    testProject.build("nodeSetup", "--info") should include("26.15.1")
 
   "configuration cache" should "configure and run nodeSetup" in:
     // includeBuild of this project changes the plugin jar input, so a second run may store a new entry

@@ -82,7 +82,7 @@ object NodeInstaller extends Installer[Node]:
       npm <- PathLookup.find(PathLookup.npmCommand(isWindows), path)
     yield (node, npm)
 
-  override def versionDefault: Version = Version("26.13.1")
+  override def versionDefault: Version = Version("26.15.1")
   override def group: String = "org.nodejs"
   override def artifact: String = "node"
   override def backendSuffix: Option[String] = None

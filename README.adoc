@@ -18,7 +18,7 @@
 :version-sbt-test-interface: 1.0
 :version-scalajs-dom: 2.8.1
 :version-scalajs-env-jsdom-nodejs: 1.1.1
-:version-node: 26.13.1
+:version-node: 26.15.1
 :version-junit: 4.13.2
 :version-framework-junit4: 0.13.3
 :version-framework-junit4-scala-js: 1.23.0

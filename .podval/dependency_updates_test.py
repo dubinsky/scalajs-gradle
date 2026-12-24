@@ -31,7 +31,7 @@ def leftover(group, name, current, reason="not on one line"):
 
 class HookTest(unittest.TestCase):
     def _tree(self, root: Path) -> None:
-        write(root / "gradle.properties", "version_scala = 3.10.1\nversion_node = 26.13.1\n")
+        write(root / "gradle.properties", "version_scala = 3.10.1\nversion_node = 26.15.1\n")
         write(
             root / "build.gradle",
             "\n".join(
@@ -78,7 +78,7 @@ class HookTest(unittest.TestCase):
         )
         write(
             root / "src/main/scala/org/podval/tools/node/NodeInstaller.scala",
-            'object NodeInstaller:\n  override def versionDefault: Version = Version("26.13.1")\n',
+            'object NodeInstaller:\n  override def versionDefault: Version = Version("26.15.1")\n',
         )
 
     def test_version_scala_matches_only_scala3_library_3(self):
@@ -91,7 +91,7 @@ class HookTest(unittest.TestCase):
                         report_row("org.scala-lang", "scala3-library_3", "3.10.1", release="3.10.2"),
                         report_row("org.scala-lang", "scala3-library", "3.10.1", release="3.10.9"),
                         report_row("org.scala-lang", "scala-library", "2.13.18", release="2.13.19"),
-                        report_row("org.example", "node", "26.13.1", release="26.14.0"),
+                        report_row("org.example", "node", "26.15.1", release="26.16.0"),
                     ]
                 }
             }
@@ -100,7 +100,7 @@ class HookTest(unittest.TestCase):
                     leftover("org.scala-lang", "scala3-library_3", "3.10.1"),
                     leftover("org.scala-lang", "scala3-library", "3.10.1"),
                     leftover("org.scala-lang", "scala-library", "2.13.18"),
-                    leftover("org.example", "node", "26.13.1"),
+                    leftover("org.example", "node", "26.15.1"),
                 ],
                 "gradle_to": "",
                 "gradle_from": "9.9.4",
@@ -116,7 +116,7 @@ class HookTest(unittest.TestCase):
             node = (root / "src/main/scala/org/podval/tools/node/NodeInstaller.scala").read_text(
                 encoding="utf-8"
             )
-            self.assertIn('Version("26.13.1")', node)
+            self.assertIn('Version("26.15.1")', node)
             reasons = {row["name"]: row["reason"] for row in result["not_applied"]}
             self.assertEqual(reasons["scala3-library"], "not on one line")
             self.assertEqual(reasons["scala-library"], "not on one line")
