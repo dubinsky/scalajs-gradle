@@ -36,7 +36,7 @@ Update that map in the same commit that changes a `versionDefault`.
 `cross-compile-example` `./gradlew build` is verification that GitHub CI of this repository does not run.
 Do not run it before opening a draft pull request.
 Run it once the change needs to be ready for review, when that checkout is present.
-A change here is not done until that build has passed.
+The change is ready for review only after that build has passed.
 Run it from that checkout.
 That one build compiles and tests every Scala version in the settings map.
 Wait 60 minutes.
