@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Scala.js `run` and `test` follow `moduleKind` and `useWebAssembly` from the paired link task even when the run or test
+  task is configured first.
 - A mixed backend that sets its own Scala version compiles only that version's `scala-` and `resources-` roots.
 - Scala.js and Scala Native tests run on the Gradle task thread. Framework detection and test execution share one
   test-adapter process, so a Scala Native `test` task starts one `*-debug-test` binary.
