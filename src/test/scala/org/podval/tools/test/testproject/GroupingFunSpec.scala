@@ -304,24 +304,17 @@ abstract class GroupingFunSpec extends AnyFunSpec:
         describe(s"class '${forClass.className}'"):
           checkClass(
             classExpectations = forClass.expectations,
-            testResultsMemo = testResults,
             resultOptMemo = testResults
               .map(_.find(_.getClassName == s"${ForClass.testPackage}.${forClass.className}"))
           )
 
   private def checkClass(
     classExpectations: Seq[ClassExpectation],
-    testResultsMemo: Memo[List[TestClassResult]],
     resultOptMemo: Memo[Option[TestClassResult]]
   ): Unit =
     def resultOpt: Option[TestClassResult] = resultOptMemo.get
-    def retrievedClassNames: String =
-      val names: Seq[String] = testResultsMemo.get.map(_.getClassName).sorted
-      if names.isEmpty then "(none)" else names.mkString(", ")
     for classExpectation: ClassExpectation <- classExpectations do
-      def get[A](opt: Option[A]): A = opt.getOrElse(fail(
-        s"no results where there should be; retrieved classes: $retrievedClassNames"
-      ))
+      def get[A](opt: Option[A]): A = opt.getOrElse(fail(s"no results where there should be"))
       classExpectation match
         case AbsentClass  => it("class absent" )(assert(resultOpt.isEmpty))
         case PresentClass => it("class present")(get(resultOpt))
