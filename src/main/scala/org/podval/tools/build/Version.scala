@@ -12,8 +12,6 @@ final class Version private(val segments: Array[String]) extends Version.Pre wit
   def length: Int = segments.length
   def take(n: Int): Version = new Version(segments.take(n))
 
-  def int(index: Int): Int = segments(index).toInt
-
   def startsWith(prefix: Version): Boolean =
     (length >= prefix.length) &&
     0.until(prefix.length).forall(index => segments(index) == prefix.segments(index))
