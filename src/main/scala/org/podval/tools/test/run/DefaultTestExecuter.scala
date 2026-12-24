@@ -36,7 +36,13 @@ open class DefaultTestExecuter(
   workerLeaseService: WorkerLeaseService,
   maxWorkerCount: Int,
   clock: Clock,
-  testFilter: DefaultTestFilter
+  testFilter: DefaultTestFilter,
+  // Scala.js and Scala Native test adapters start a runtime per thread.
+  // Gradle detection loads frameworks on the task thread, and
+  // MaxNParallelTestDefinitionProcessor runs tests on an actor thread, which
+  // starts a second Scala Native test binary. Keep non-forking tests on the
+  // task thread so detection and execution share one adapter process.
+  runOnCallerThread: Boolean = false
 ) extends TestExecuter[JvmTestExecutionSpec]:
   private val logger: Logger = Logging.getLogger(getClass)
 
@@ -77,10 +83,18 @@ open class DefaultTestExecuter(
         testExecutionSpec.getForkEvery
       )
 
+    val executionProcessor: TestDefinitionProcessor[TestDefinition] =
+      if runOnCallerThread then reforkingProcessorFactory.create()
+      else MaxNParallelTestDefinitionProcessor(getMaxParallelForks(testExecutionSpec), reforkingProcessorFactory, actorFactory)
+
     val processor: TestDefinitionProcessor[TestDefinition] =
       PatternMatchTestDefinitionProcessor(testFilter,
-        RunPreviousFailedFirstTestDefinitionProcessor(testExecutionSpec.getPreviousFailedTestClasses, java.util.Collections.emptySet(),
-          MaxNParallelTestDefinitionProcessor(getMaxParallelForks(testExecutionSpec), reforkingProcessorFactory, actorFactory)))
+        RunPreviousFailedFirstTestDefinitionProcessor(
+          testExecutionSpec.getPreviousFailedTestClasses,
+          java.util.Collections.emptySet(),
+          executionProcessor
+        )
+      )
 
     testDefinitionProcessor = Some(processor)
 
