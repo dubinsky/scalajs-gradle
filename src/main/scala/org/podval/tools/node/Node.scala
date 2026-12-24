@@ -24,4 +24,4 @@ final class Node(
 
   private lazy val versionOnce: Version =
     // version printed by `node` starts with "v"
-    Version(Exec(s"$node -v").drop(1))
+    Version(Exec(Seq(node.getAbsolutePath, "-v")).drop(1))

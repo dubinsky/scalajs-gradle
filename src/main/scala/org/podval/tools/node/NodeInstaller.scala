@@ -22,7 +22,7 @@ object NodeInstaller extends Installer[Node]:
 
   private def isWindows: Boolean = os == Os.Windows
 
-  // Os, architecture, and `which` are configuration inputs when nodeSetup is realized.
+  // Os, architecture, and PATH are configuration inputs when nodeSetup is realized.
   def prepare(providers: ProviderFactory): Unit = synchronized {
     // Read on every configuration so the configuration cache fingerprints the values.
     // The first result is kept for the daemon; the machine does not change arch mid-build.
@@ -68,24 +68,14 @@ object NodeInstaller extends Installer[Node]:
   }
 
   private def systemNodeOnPath(providers: ProviderFactory): Option[(File, File)] =
-    if isWindows then None
-    else
-      for
-        node <- which(providers, "node")
-        npm <- which(providers, "npm")
-      yield (File(node), File(npm))
+    val path: String = Option(providers.environmentVariable("PATH").getOrNull).getOrElse("")
+    nodeOnPath(path)
 
-  private def which(providers: ProviderFactory, command: String): Option[String] =
-    try
-      val exec = providers.exec((spec: ExecSpec) =>
-        spec.setCommandLine(java.util.List.of("which", command))
-        spec.setIgnoreExitValue(true)
-        ()
-      )
-      val result = exec.getResult.get
-      if result.getExitValue == 0 then Some(exec.getStandardOutput.getAsText.get.trim).filter(_.nonEmpty)
-      else None
-    catch case _: Exception => None
+  private def nodeOnPath(path: String): Option[(File, File)] =
+    for
+      node <- PathLookup.find(PathLookup.nodeCommand(isWindows), path)
+      npm <- PathLookup.find(PathLookup.npmCommand(isWindows), path)
+    yield (node, npm)
 
   override def versionDefault: Version = Version("26.13.1")
   override def group: String = "org.nodejs"
@@ -125,7 +115,7 @@ object NodeInstaller extends Installer[Node]:
     // Gradle Node plugin's code claims that Java returns "arm" on all ARM variants.
     // prepare() supplies the architecture from ProviderFactory. This fallback is execution-only.
     val arch: String = preparedArch.getOrElse(
-      if os.hasUname then Exec("uname -m") else System.getProperty("os.arch")
+      if os.hasUname then Exec(Seq("uname", "-m")) else System.getProperty("os.arch")
     )
 
     val osArch: String = arch.toLowerCase match
@@ -169,11 +159,6 @@ object NodeInstaller extends Installer[Node]:
         npm.getParent.relativize(Paths.get(npmCliJs))
       )
 
-  override def fromOs: Option[Node] = if isWindows then None else
-    for
-      node <- Exec.which("node")
-      npm  <- Exec.which("npm")
-    yield Node(
-      node,
-      npm
-    )
+  override def fromOs: Option[Node] =
+    val path: String = Option(System.getenv("PATH")).getOrElse("")
+    nodeOnPath(path).map((node, npm) => Node(node, npm))

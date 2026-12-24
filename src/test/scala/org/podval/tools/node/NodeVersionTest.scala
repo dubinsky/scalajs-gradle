@@ -8,7 +8,7 @@ import java.nio.file.Files as JFiles
 
 class NodeVersionTest extends AnyFlatSpec, Matchers:
   "version" should "read node -v once the binary exists" in:
-    val bin: File = File(JFiles.createTempDirectory("node-version").toFile, "bin")
+    val bin: File = File(JFiles.createTempDirectory("node version").toFile, "bin")
     bin.mkdirs()
     val nodeFile: File = File(bin, "node")
     val node: Node = Node(node = nodeFile, npm = File(bin, "npm"))
