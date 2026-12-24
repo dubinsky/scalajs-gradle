@@ -67,6 +67,47 @@ dependencies {
   testImplementation "org.scala-js:scalajs-linker_2.13:$version_scalajs"
 }
 
+// These configurations exist so dependencyUpdates can see consumer defaults
+// that this plugin project does not compile against. They stay off the plugin
+// compile and runtime classpaths. Node.js is not declared here: nodejs.org
+// cannot list versions for the Gradle versions report.
+def versionDefaultOnly(String name) {
+  configurations.create(name) {
+    canBeConsumed = false
+    canBeResolved = true
+    transitive = false
+  }
+}
+versionDefaultOnly('scalajsDomDefault')
+versionDefaultOnly('junitInterfaceDefault')
+versionDefaultOnly('specs2Scala2Default')
+versionDefaultOnly('scala213Default')
+versionDefaultOnly('scala212Default')
+
+dependencies {
+  scalajsDomDefault "org.scala-js:scalajs-dom_sjs1_3:$version_scalajs_dom"
+  junitInterfaceDefault "com.github.sbt:junit-interface:$version_framework_junit4"
+  specs2Scala2Default "org.specs2:specs2-core_2.13:$version_framework_specs2_scala2"
+  scala213Default "org.scala-lang:scala-library:$version_scala_213"
+  scala212Default "org.scala-lang:scala-library:$version_scala_212"
+}
+
+tasks.named('dependencyUpdates').configure {
+  rejectVersionIf {
+    def candidate = it.candidate
+    if (candidate.group == 'org.scala-lang' && candidate.module == 'scala-library') {
+      def current = it.currentVersion
+      if (current.startsWith('2.13.') && !candidate.version.startsWith('2.13.')) {
+        return true
+      }
+      if (current.startsWith('2.12.') && !candidate.version.startsWith('2.12.')) {
+        return true
+      }
+    }
+    return false
+  }
+}
+
 ext.scalaTags = [
   'scala', 'scalajs', 'scalanative', 'crosscompile',
   'sbt', 'testing',

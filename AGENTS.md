@@ -32,6 +32,9 @@ A plugin-version change still runs `writeVersions`.
 `ScalaBinaryVersion` repeats its `versionDefault` values in `cross-compile-example` `settings.gradle`.
 `VersionsWriter` does not write that file.
 Update that map in the same commit that changes a `versionDefault`.
+The weekly dependency-updates hook reads the latest stable Node.js version from `nodejs.org` and rewrites
+`NodeInstaller.versionDefault`.
+Resolution-only configurations in `build.gradle` expose the other consumer defaults that this project does not compile.
 
 `cross-compile-example` `./gradlew build` is verification that GitHub CI of this repository does not run.
 Do not run it before opening a draft pull request.

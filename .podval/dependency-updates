@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply leftover dependency-updates rows that live on Scala version owners."""
+"""Apply leftover dependency-updates rows and the Node.js default."""
 
 from __future__ import annotations
 
@@ -9,18 +9,27 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from collections import defaultdict
 from pathlib import Path
 
 GRADLE_FILES = {"build.gradle", "settings.gradle", "configure.gradle"}
 SKIP_DIRS = {"build", ".git", "cross-compile-example"}
 GENERATED_PATHS = ("gradle.properties", "README.adoc")
-FORBIDDEN_OBJECTS = {"Scala3WithScala2Library", "Scala2_13", "Scala2_12"}
+FORBIDDEN_OBJECTS = {"Scala3WithScala2Library"}
+SCALA_SCRIPT_OBJECTS = {"Scala3WithScala3Library", "Scala2_13", "Scala2_12"}
+NODE_INSTALLER = Path("src/main/scala/org/podval/tools/node/NodeInstaller.scala")
+NODE_INDEX_URL = "https://nodejs.org/dist/index.json"
+NODE_VERSION = re.compile(r"^[0-9]+(?:\.[0-9]+)+$")
+VERSION_TOKEN = r"""(['"])([^'"]+)\1"""
+NODE_OWNER = re.compile(
+    r"override\s+def\s+versionDefault\s*:\s*Version\s*=\s*Version\(\s*" + VERSION_TOKEN + r"\s*\)"
+)
 SCALA_SCRIPT_SENTENCE = (
     "cross-compile-example/settings.gradle still lists the previous defaults; "
     "this workflow does not rewrite that map; VersionsWriter does not write that file."
 )
-VERSION_TOKEN = r"""(['"])([^'"]+)\1"""
 OWNER_PATTERNS = (
     (
         "versionDefault",
@@ -53,6 +62,52 @@ OWNER_PATTERNS = (
 )
 OBJECT_RE = re.compile(r"\b(?:case\s+)?object\s+([A-Za-z_][A-Za-z0-9_]*)")
 SCALA_PROPERTY_LINE = re.compile(r"(?m)^\s*scala\.scalaVersion\s*=\s*version_scala\s*$")
+
+
+def version_key(version: str) -> tuple[int, ...] | None:
+    if NODE_VERSION.fullmatch(version) is None:
+        return None
+    return tuple(int(part) for part in version.split("."))
+
+
+def latest_stable_node(index: list) -> str:
+    latest = None
+    latest_key = None
+    for row in index:
+        if not isinstance(row, dict):
+            continue
+        raw = row.get("version")
+        if not isinstance(raw, str) or not raw:
+            continue
+        version = raw[1:] if raw.startswith("v") else raw
+        key = version_key(version)
+        if key is None:
+            continue
+        if latest_key is None or key > latest_key:
+            latest = version
+            latest_key = key
+    if latest is None:
+        raise RuntimeError("nodejs.org index has no stable Node.js version")
+    return latest
+
+
+def fetch_node_index(url: str = NODE_INDEX_URL) -> list:
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise RuntimeError("nodejs.org index fetch failed") from exc
+    if not isinstance(payload, list):
+        raise RuntimeError("nodejs.org index is not a list")
+    return payload
+
+
+def scala_library_line(current: str) -> str | None:
+    if current.startswith("2.13."):
+        return "2.13."
+    if current.startswith("2.12."):
+        return "2.12."
+    return None
 
 
 def chosen(row: dict) -> str | None:
@@ -273,6 +328,12 @@ def apply_hook(root: Path, report: dict, generic: dict) -> dict:
         if not picked or not property_selected(gradle_masks, props, group, name, current):
             not_applied.append(row)
             continue
+        line = scala_library_line(current) if group == "org.scala-lang" and name == "scala-library" else None
+        if line is not None and not picked.startswith(line):
+            updated = dict(row)
+            updated["reason"] = "outside Scala binary line"
+            not_applied.append(updated)
+            continue
         owners = find_owners(scala_files, current)
         pending.append((row, picked, owners))
 
@@ -299,7 +360,7 @@ def apply_hook(root: Path, report: dict, generic: dict) -> dict:
             not_applied.append(updated)
             continue
         edits[hit[0]].append((hit[1], hit[2], picked))
-        if hit[4] == "Scala3WithScala3Library":
+        if hit[4] in SCALA_SCRIPT_OBJECTS:
             scala_script = True
         applied.append(
             {
@@ -336,6 +397,39 @@ def apply_hook(root: Path, report: dict, generic: dict) -> dict:
     }
 
 
+def apply_node(root: Path, latest: str) -> dict:
+    path = root / NODE_INSTALLER
+    if not path.is_file():
+        raise RuntimeError("NodeInstaller.scala is missing")
+    text = path.read_text(encoding="utf-8")
+    mask = mask_comments(text)
+    matches = list(NODE_OWNER.finditer(mask))
+    if len(matches) != 1:
+        raise RuntimeError("NodeInstaller versionDefault is not unique")
+    current = matches[0].group(2)
+    current_key = version_key(current)
+    latest_key = version_key(latest)
+    if current_key is None or latest_key is None:
+        raise RuntimeError("Node.js version is not dotted numeric")
+    if latest_key <= current_key:
+        return {"applied": [], "changed": [], "rewrite": False}
+    start, end = matches[0].start(2), matches[0].end(2)
+    path.write_text(text[:start] + latest + text[end:], encoding="utf-8")
+    relative = NODE_INSTALLER.as_posix()
+    return {
+        "applied": [
+            {
+                "group": "org.nodejs",
+                "name": "node",
+                "current": current,
+                "chosen": latest,
+            }
+        ],
+        "changed": [relative],
+        "rewrite": True,
+    }
+
+
 def rewrite_generated(root: Path) -> None:
     versions = subprocess.run(
         ["./gradlew", "writeVersions"],
@@ -367,12 +461,23 @@ def main(argv: list[str] | None = None) -> int:
     generic = json.loads(Path(args.generic_result).read_text(encoding="utf-8"))
     try:
         result = apply_hook(root, report, generic)
-        allowed = list(result["changed"])
-        if result["rewrite"]:
+        node = apply_node(root, latest_stable_node(fetch_node_index()))
+        applied = list(result["applied"]) + list(node["applied"])
+        changed = list(result["changed"])
+        for path in node["changed"]:
+            if path not in changed:
+                changed.append(path)
+        allowed = list(changed)
+        if result["rewrite"] or node["rewrite"]:
             rewrite_generated(root)
             for path in GENERATED_PATHS:
                 if path not in allowed:
                     allowed.append(path)
+        result = {
+            "applied": applied,
+            "not_applied": result["not_applied"],
+            "scala_script": result["scala_script"],
+        }
     except RuntimeError as exc:
         print(str(exc), file=sys.stderr)
         return 1

@@ -128,6 +128,97 @@ class HookTest(unittest.TestCase):
                 ["src/main/scala/org/podval/tools/build/ScalaBinaryVersion.scala"],
             )
 
+    def test_scala_library_updates_stay_on_the_binary_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(root / "gradle.properties", "version_scala_213 = 2.13.18\nversion_scala_212 = 2.12.21\n")
+            write(
+                root / "build.gradle",
+                "\n".join(
+                    [
+                        'scala213Default "org.scala-lang:scala-library:$version_scala_213"',
+                        'scala212Default "org.scala-lang:scala-library:$version_scala_212"',
+                        "",
+                    ]
+                ),
+            )
+            write(
+                root / "src/main/scala/org/podval/tools/build/ScalaBinaryVersion.scala",
+                "\n".join(
+                    [
+                        "object ScalaBinaryVersion:",
+                        "  case object Scala3WithScala2Library extends Scala3(",
+                        '    versionDefault = Version("3.7.4")',
+                        "  )",
+                        "  case object Scala2_13 extends Scala2(",
+                        '    versionDefault = Version("2.13.18")',
+                        "  )",
+                        "  case object Scala2_12 extends Scala2(",
+                        '    versionDefault = Version("2.12.21")',
+                        "  )",
+                        "",
+                    ]
+                ),
+            )
+            result = hook.apply_hook(
+                root,
+                {
+                    "outdated": {
+                        "dependencies": [
+                            report_row("org.scala-lang", "scala-library", "2.13.18", release="2.13.19"),
+                            report_row("org.scala-lang", "scala-library", "2.12.21", release="3.10.1"),
+                        ]
+                    }
+                },
+                {
+                    "not_applied": [
+                        leftover("org.scala-lang", "scala-library", "2.13.18"),
+                        leftover("org.scala-lang", "scala-library", "2.12.21"),
+                    ],
+                    "gradle_to": "",
+                    "gradle_from": "",
+                },
+            )
+            scala = (
+                root / "src/main/scala/org/podval/tools/build/ScalaBinaryVersion.scala"
+            ).read_text(encoding="utf-8")
+            self.assertIn('versionDefault = Version("2.13.19")', scala)
+            self.assertIn('versionDefault = Version("2.12.21")', scala)
+            self.assertIn('versionDefault = Version("3.7.4")', scala)
+            reasons = {(row["name"], row["current"]): row["reason"] for row in result["not_applied"]}
+            self.assertEqual(reasons[("scala-library", "2.12.21")], "outside Scala binary line")
+            self.assertEqual(result["applied"][0]["chosen"], "2.13.19")
+            self.assertTrue(result["scala_script"])
+
+    def test_latest_stable_node_skips_prereleases(self):
+        latest = hook.latest_stable_node(
+            [
+                {"version": "v27.0.0-alpha.0.5.0"},
+                {"version": "v26.15.1"},
+                {"version": "v26.14.0"},
+            ]
+        )
+        self.assertEqual(latest, "26.15.1")
+
+    def test_node_installer_rewrites_when_a_newer_stable_exists(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            write(
+                root / "src/main/scala/org/podval/tools/node/NodeInstaller.scala",
+                'object NodeInstaller:\n  override def versionDefault: Version = Version("26.13.1")\n',
+            )
+            result = hook.apply_node(root, "26.15.1")
+            text = (
+                root / "src/main/scala/org/podval/tools/node/NodeInstaller.scala"
+            ).read_text(encoding="utf-8")
+            self.assertIn('Version("26.15.1")', text)
+            self.assertEqual(result["applied"][0]["group"], "org.nodejs")
+            self.assertEqual(result["applied"][0]["chosen"], "26.15.1")
+            self.assertTrue(result["rewrite"])
+            unchanged = hook.apply_node(root, "26.15.1")
+            self.assertEqual(unchanged["applied"], [])
+            self.assertFalse(unchanged["rewrite"])
+
     def test_gradle_version_literal_not_plugin_version(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
