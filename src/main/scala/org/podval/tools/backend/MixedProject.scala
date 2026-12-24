@@ -6,6 +6,7 @@ import org.gradle.api.tasks.SourceTask
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
 import org.podval.tools.build.{Backend, ScalaVersion}
 import org.podval.tools.util.{Projects, Strings, Tasks}
+import scala.jdk.CollectionConverters.MapHasAsScala
 
 object MixedProject:
   private val sharedSourceRoot: String = "shared"
@@ -14,12 +15,15 @@ object MixedProject:
     .all
     .find(_.sourceRoot == sourceRoot)
 
+  private def includedChildDirectoryNames(project: Project): Set[String] =
+    project.getChildProjects.asScala.values.map(Projects.projectDirName).toSet
+
   def apply(
     project: Project,
     jvmPluginServices: JvmPluginServices
   ): Option[MixedProject] =
-    val (backends: Set[Backend], sharedSourceRoots: Set[String]) = Projects
-      .subProjects(project)
+    // Included child projects only. A directory Gradle never included is not a backend or a share.
+    val (backends: Set[Backend], sharedSourceRoots: Set[String]) = includedChildDirectoryNames(project)
       .map(sourceRoot => sourceRoot -> backendBySourceRoot(sourceRoot))
       .partitionMap:
         case (_, Some(backend)) => Left(backend)

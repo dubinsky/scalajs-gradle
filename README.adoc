@@ -679,11 +679,11 @@ project:
 === Mixed Backends
 Plugin supports using multiple backends in the same project with some sources shared between some of them.
 
-This mode is triggered when at least one of the directories containing backend-specific sources - `js`, `jvm`, `native` -
-exists.
+This mode is triggered when at least one included backend project - `js`, `jvm`, `native` - is present.
 All backends do not have to be used all the time; with only one backend used, this setup is equivalent to the
 <<single-backend>> one (and if that backend is `jvm` - to the <<jvm-only>> one).
-Backend-specific directories must also be included as _projects_ in the `settings.gradle` file.
+Backend-specific directories must be included as _projects_ in the `settings.gradle` file.
+A backend or share directory that Gradle never included is ignored.
 
 After the projects that own those directories are included, `scalaBackend.includeBackendProjects()` includes each child
 directory named `js`, `jvm`, `native`, `shared`, or a partial share such as `js-native`.
@@ -724,9 +724,9 @@ backends the sources are to be shared between:
 - `js-native` and `native-js` and other pairs of directories that share sources between the same set of backends are not
   allowed - pick one ;)
 
-Shared directories must also be included as _projects_ in the `settings.gradle` file; strictly speaking, they do not
-have to be for the _Gradle_ build to work correctly, but for the shared sources to be recognized in _IntelliJ_ they must
-be; for simplicity, plugin requires that they always are.
+Shared directories must be included as _projects_ in the `settings.gradle` file to contribute sources.
+A share directory that Gradle never included is ignored.
+IntelliJ recognizes shared sources only when those directories are included projects.
 
 Gradle _project_ names of the subprojects can still be changed after that call, using the path it produced.
 `project(':core:core-js').name = 'example-core-js'` is that assignment.
