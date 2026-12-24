@@ -126,16 +126,20 @@ object ScalaLibrary:
 
     // Note: version does not affect find(); for example find(Scala2_13)
     // finds any Scala 2 library, even if it is 2.12, not 2.13 - and even if it is 3.8.0 :)
-    // Two declared versions of the same library are ambiguous: Set iteration used to pick one.
+    // Two declared versions on a configuration are ambiguous.
+    // The plugin ambient classpath can contain both scala-library 3 and scala-library 2.13,
+    // so a classpath lookup still takes the first match.
     def one(dependency: JavaDependency): Option[DependencyVersion] =
       val found: Seq[DependencyVersion] = find(dependency)
-      val versions: Seq[String] = found.map(_.version.toString).distinct.sorted
-      versions match
-        case Seq() => None
-        case Seq(_) => found.headOption
-        case _ => throw IllegalArgumentException(
-          s"Multiple ${dependency.artifact} versions $source: ${versions.mkString(", ")}."
-        )
+      if isFromClasspath then found.headOption
+      else
+        val versions: Seq[String] = found.map(_.version.toString).distinct.sorted
+        versions match
+          case Seq() => None
+          case Seq(_) => found.headOption
+          case _ => throw IllegalArgumentException(
+            s"Multiple ${dependency.artifact} versions $source: ${versions.mkString(", ")}."
+          )
 
     (
       one(ScalaBinaryVersion.Scala3WithScala3Library),
