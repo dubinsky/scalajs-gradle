@@ -125,7 +125,13 @@ abstract class NonJvmBackend(
     Tasks.configureEach(project, classOf[PluginClasspath], (task: PluginClasspath) =>
       task.getPluginClasspath.from(pluginClasspath)
     )
+    configureResolution(project, projectScalaLibrary)
     projectScalaLibrary.verify(project)
+
+  protected def configureResolution(
+    project: Project,
+    projectScalaLibrary: ScalaLibrary
+  ): Unit = ()
 
   final override def registerTasks(project: Project): Unit =
     def linkTaskName(isTest: Boolean): String = Tasks.taskName(project, "link", isTest)

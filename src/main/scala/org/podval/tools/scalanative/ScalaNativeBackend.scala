@@ -1,9 +1,13 @@
 package org.podval.tools.scalanative
 
 import org.gradle.api.Project
+import org.gradle.api.Action
+import org.gradle.api.ActionConfiguration
+import org.gradle.api.artifacts.{ComponentMetadataContext, ComponentMetadataRule, DirectDependenciesMetadata}
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.podval.tools.build.{DependencyRequirement, ScalaDependency, ScalaLibrary, ScalaBinaryVersion, Version}
 import org.podval.tools.nonjvm.NonJvmBackend
+import javax.inject.Inject
 
 object ScalaNativeBackend extends NonJvmBackend(
   name = "Scala Native",
@@ -66,3 +70,40 @@ object ScalaNativeBackend extends NonJvmBackend(
       case _ => Seq.empty
   
   override protected def implementation(scalaLibrary: ScalaLibrary): Array[DependencyRequirement] = Array.empty
+
+  // MUnit 1.3.7 dropped the POM exclusions that kept Scala 2.13 native libraries
+  // off a Scala 3 classpath. portable-scala-reflect publishes only a 2.13 native
+  // artifact, and that POM still depends on Scala Native 0.5.2 libraries.
+  override protected def configureResolution(
+    project: Project,
+    projectScalaLibrary: ScalaLibrary
+  ): Unit =
+    val expectedSuffix: String = projectScalaLibrary.scalaVersion.crossVersion.toString
+    project.getDependencies.getComponents.all(
+      classOf[DropMismatchedNativeLibraries],
+      new Action[ActionConfiguration]:
+        override def execute(configuration: ActionConfiguration): Unit =
+          configuration.params(expectedSuffix)
+    )
+
+  def mismatchedNativeModule(module: String, expectedScalaSuffix: String): Boolean =
+    val marker: String = s"_${artifactSuffix.get}_"
+    val index: Int = module.lastIndexOf(marker)
+    index >= 0 && module.substring(index + marker.length) != expectedScalaSuffix
+
+// Drops Scala Native libraries published for a different Scala binary version
+// from every resolved component. portable-scala-reflect's Scala 3 native consumers
+// still need that library's 2.13 artifact, but not its 0.5.2 Scala 2.13 native libraries.
+abstract class DropMismatchedNativeLibraries @Inject() (
+  expectedScalaSuffix: String
+) extends ComponentMetadataRule:
+  override def execute(context: ComponentMetadataContext): Unit =
+    def drop(dependencies: DirectDependenciesMetadata): Unit =
+      dependencies.removeIf: dependency =>
+        dependency.getGroup == "org.scala-native" &&
+          ScalaNativeBackend.mismatchedNativeModule(dependency.getName, expectedScalaSuffix)
+
+    context.getDetails.allVariants: variant =>
+      variant.withDependencies(new Action[DirectDependenciesMetadata]:
+        override def execute(dependencies: DirectDependenciesMetadata): Unit = drop(dependencies)
+      )
