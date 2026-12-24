@@ -1,11 +1,14 @@
 package org.podval.tools.backend
 
 import org.gradle.api.Project
+import org.gradle.api.file.SourceDirectorySet
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
+import org.gradle.api.tasks.{ScalaSourceDirectorySet, SourceSet}
 import org.podval.tools.build.{Backend, ScalaBinaryVersion}
 import org.podval.tools.nonjvm.ScalaCompiles
 import org.podval.tools.scalanative.ScalaNativeLinkTask
-import org.podval.tools.util.Strings
+import org.podval.tools.util.{Configurations, Extensions, Strings}
+import java.io.File
 
 final class SingleBackendProject(
   project: Project,
@@ -44,8 +47,8 @@ final class SingleBackendProject(
 
     val extension: BackendExtension = BackendExtension.get(project)
     val projectScalaLibrary = extension.getScalaLibrary
-    // A single-backend project is not a mixed child, so nothing else attaches scala-x.
-    // Mixed children already queue this scan; adding the directories again is idempotent.
+    // Scan this project's Scala version. Shared copies attach matching sibling roots after this
+    // when the share is evaluated later.
     addVersionSpecificSourcesNow(projectScalaLibrary.scalaVersion)
     ScalaCompiles.configureJavaOutputVersion(
       project,
@@ -74,16 +77,41 @@ final class SingleBackendProject(
     )
 
   private def addSharedSources(shared: Project): Unit =
+    def sharedDirectories: Seq[File] =
+      Seq(Configurations.mainSourceSet, Configurations.testSourceSet).flatMap: sourceSetGetter =>
+        Seq[SourceSet => SourceDirectorySet](
+          Extensions.getByType(_, classOf[ScalaSourceDirectorySet]),
+          _.getResources
+        ).flatMap: directorySetGetter =>
+          IntelliJSharedSources.directories(directorySetGetter(sourceSetGetter(shared)))
+
     def add(): Unit = addSources: (sourceSetGetter, _, directorySetGetter) =>
       IntelliJSharedSources.directories(directorySetGetter(sourceSetGetter(shared)))
+        .filterNot(SingleBackendProject.isVersionSpecific)
 
     def attach(): Unit =
-      if !isRunningInIntelliJ then add()
-      else IntelliJSharedSources.defer(project, shared, add)
+      def addAndScan(): Unit =
+        add()
+        // Shared version-specific roots stay on the share. This backend adds the siblings
+        // that match its own Scala version, including a share that has resources-3 and no
+        // plain resources directory.
+        val extraParents: Seq[File] = sharedDirectories
+          .filter(SingleBackendProject.isVersionSpecific)
+          .flatMap(directory => Option(directory.getParentFile))
+          .distinct
+        addVersionSpecificSourcesNow(
+          BackendExtension.get(project).getScalaLibrary.scalaVersion,
+          extraParents
+        )
+      if !isRunningInIntelliJ then addAndScan()
+      else IntelliJSharedSources.defer(project, shared, () => addAndScan())
       ScalaNativeLinkTask.refreshSourceDirectories(project)
 
     // afterEvaluate throws once the project is evaluated.
     // The parent, and a share included before this backend, are already evaluated.
-    // Their version-specific roots were attached before this callback.
     if shared.getState.getExecuted then attach()
     else shared.afterEvaluate(_ => attach())
+
+object SingleBackendProject:
+  private def isVersionSpecific(directory: File): Boolean =
+    directory.getName.startsWith("scala-") || directory.getName.startsWith("resources-")

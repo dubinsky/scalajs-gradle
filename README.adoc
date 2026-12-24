@@ -345,6 +345,8 @@ A Scala 2.13 subproject cannot depend on a Scala 3 subproject.
 On a mixed build, use one mixed parent per Scala version.
 `include 'v3', 'v213'` and then `scalaBackend.includeBackendProjects()`.
 The Scala version is set on the parent and propagated.
+A backend project may set its own `scala.scalaVersion`. That backend then compiles only the
+version-specific roots for its own Scala version.
 Directory names stay `js`, `jvm`, `native`, and `shared`.
 `includeBackendProjects()` names each included project from its path, so `:v3:js` and `:v213:js` are `v3-js` and
 `v213-js`.
