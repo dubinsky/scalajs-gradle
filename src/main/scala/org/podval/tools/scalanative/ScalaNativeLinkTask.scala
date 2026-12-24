@@ -144,23 +144,26 @@ object ScalaNativeLinkTask:
     )
     Tasks.configureEach(project, classOf[Main], (task: Main) => task.getProjectName.set(projectName))
     Tasks.configureEach(project, classOf[Test], (task: Test) => task.getProjectName.set(projectName))
-    // The build script sets mainClass after the plugin's configureEach action.
-    // Read it after the script. convention stores a plain value, and a Gradle property still wins.
+    // The build script sets mainClass after the plugin's configureEach action, including from
+    // afterEvaluate. Read it in the next NotifyAfterEvaluate batch. convention stores a plain
+    // value, and a Gradle property still wins.
+    // Version-specific roots on this project are added by an earlier afterEvaluate.
+    // Shared directories copied after that are filled in by refreshSourceDirectories.
     project.afterEvaluate((_: Project) =>
-      val evaluatedProviders = project.getProviders
-      Tasks.configureEach(
-        project,
-        classOf[ScalaNativeLinkTask],
-        (task: ScalaNativeLinkTask) =>
-          BuildTarget.convention(
-            task.getBuildTarget,
-            evaluatedProviders,
-            evaluatedProviders.provider(() => inferredBuildTargetName(task))
-          )
+      project.afterEvaluate((_: Project) =>
+        val evaluatedProviders = project.getProviders
+        Tasks.configureEach(
+          project,
+          classOf[ScalaNativeLinkTask],
+          (task: ScalaNativeLinkTask) =>
+            BuildTarget.convention(
+              task.getBuildTarget,
+              evaluatedProviders,
+              evaluatedProviders.provider(() => inferredBuildTargetName(task))
+            )
+        )
+        refreshSourceDirectories(project)
       )
-      // Version-specific roots on this project are added by an earlier afterEvaluate.
-      // Shared directories copied after that are filled in by refreshSourceDirectories.
-      project.afterEvaluate((_: Project) => refreshSourceDirectories(project))
     )
 
   // Shared sources can be attached after this project's afterEvaluate, when that
@@ -181,15 +184,19 @@ object ScalaNativeLinkTask:
 
   private def inferredBuildTargetName(task: ScalaNativeLinkTask): String = task match
     case main: Main =>
-      if Option(main.getMainClass.getOrNull).isDefined then BuildTarget.Application.name
+      if presentMainClass(main.getMainClass).isDefined then BuildTarget.Application.name
       else BuildTarget.LibraryDynamic.name
     case _ =>
       BuildTarget.Application.name
 
+  // An empty string is absent, matching Named: it falls through to library-dynamic.
+  private def presentMainClass(property: Property[String]): Option[String] =
+    Option(property.getOrNull).filter(_.nonEmpty)
+
   @CacheableTask
   abstract class Main extends LinkTask.Main[ScalaNativeBackend.type] with ScalaNativeLinkTask:
     @Input @Optional def getMainClass: Property[String]
-    override protected def mainClass: Option[String] = Option(getMainClass.getOrNull)
+    override protected def mainClass: Option[String] = ScalaNativeLinkTask.presentMainClass(getMainClass)
 
   @CacheableTask
   abstract class Test extends LinkTask.Test[ScalaNativeBackend.type] with ScalaNativeLinkTask:

@@ -60,6 +60,14 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
     output should include("MINIFY false")
     output should include("PRODUCTION_MODE false")
 
+  it should "derive Full from optimization set in afterEvaluate" in:
+    val project = write("js-after-evaluate-full", "js", Seq(afterEvaluateFull, jsReport))
+    val output = project.build("report")
+    output should include("OPTIMIZATION Full")
+    output should include("CHECK_IR true")
+    output should include("MINIFY true")
+    output should include("PRODUCTION_MODE true")
+
   it should "reject an illegal optimization name" in:
     val project = write("js-invalid", "js", Seq(jsReport))
     project.buildAndFail("report", "-Porg.podval.tools.scalajs.optimization=Nope") should
@@ -137,6 +145,18 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
     project.buildAndFail("report", "-Porg.podval.tools.scalanative.buildTarget=shared") should
       include("Invalid BuildTarget 'shared'")
 
+  it should "treat an empty mainClass as absent" in:
+    val project = write("native-empty-main", "native", Seq(emptyMainClass, nativeReport))
+    val output = project.build("report")
+    output should include("BUILD_TARGET library-dynamic")
+    output should include("MAIN_CLASS ")
+
+  it should "see mainClass set in afterEvaluate" in:
+    val project = write("native-after-evaluate-main", "native", Seq(afterEvaluateMainClass, nativeReport))
+    val output = project.build("report")
+    output should include("BUILD_TARGET application")
+    output should include("MAIN_CLASS example.Main")
+
   private def cacheStored =
     include("Configuration cache entry stored") or include("Reusing configuration cache")
 
@@ -170,6 +190,28 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       |}
       |""".stripMargin
 
+  private def afterEvaluateFull: String =
+    """afterEvaluate {
+      |  link {
+      |    optimization = 'Full'
+      |  }
+      |}
+      |""".stripMargin
+
+  private def emptyMainClass: String =
+    """link {
+      |  mainClass = ''
+      |}
+      |""".stripMargin
+
+  private def afterEvaluateMainClass: String =
+    """afterEvaluate {
+      |  link {
+      |    mainClass = 'example.Main'
+      |  }
+      |}
+      |""".stripMargin
+
   private def debugScript: String =
     """project(':native') {
       |  link {
@@ -188,9 +230,11 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       |}
       |""".stripMargin
 
+  // Derived conventions are stored in a nested afterEvaluate, after a build-script afterEvaluate.
+  // Capture the values in projectsEvaluated, then print the captured strings.
   private def jsReport: String =
     """tasks.register('report')
-      |afterEvaluate {
+      |gradle.projectsEvaluated {
       |  def linked = tasks.named('link').get()
       |  def text = [
       |    'OPTIMIZATION ' + linked.optimization.get(),
@@ -212,12 +256,13 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
 
   private def nativeReport: String =
     """tasks.register('report')
-      |afterEvaluate {
+      |gradle.projectsEvaluated {
       |  def linked = tasks.named('link').get()
       |  def testLinked = tasks.named('linkTest').get()
       |  def text = [
       |    'OPTIMIZE ' + linked.optimize.get(),
       |    'BUILD_TARGET ' + linked.buildTarget.get(),
+      |    'MAIN_CLASS ' + (linked.mainClass.getOrNull() ?: ''),
       |    'SANITIZER ' + linked.sanitizer.get(),
       |    'SOURCE_LEVEL_DEBUGGING ' + linked.sourceLevelDebugging.get(),
       |    'SOURCE_DIRS ' + linked.sourceDirectories.files.size(),

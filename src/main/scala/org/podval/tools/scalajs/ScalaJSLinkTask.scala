@@ -90,19 +90,22 @@ object ScalaJSLinkTask:
           envKey = Some("SCALAJS_SMALL_MODULES_FOR")
         )
     )
-    // The build script sets optimization after configureEach. Read it then, so Full
-    // still turns on minify, checkIR, and productionMode. An explicit value still wins.
+    // The build script sets optimization after configureEach, including from afterEvaluate.
+    // Read it in the next NotifyAfterEvaluate batch, so Full still turns on minify, checkIR,
+    // and productionMode. An explicit value still wins.
     project.afterEvaluate((_: Project) =>
-      val evaluated = project.getProviders
-      Tasks.configureEach(
-        project,
-        classOf[ScalaJSLinkTask],
-        (task: ScalaJSLinkTask) =>
-          val full = java.lang.Boolean.valueOf(task.getOptimization.get() == Optimization.Full.name)
-          val fallback = evaluated.provider(() => full)
-          CheckIR.convention(task.getCheckIR, evaluated, fallback)
-          ProductionMode.convention(task.getProductionMode, evaluated, fallback)
-          Minify.convention(task.getMinify, evaluated, fallback)
+      project.afterEvaluate((_: Project) =>
+        val evaluated = project.getProviders
+        Tasks.configureEach(
+          project,
+          classOf[ScalaJSLinkTask],
+          (task: ScalaJSLinkTask) =>
+            val full = java.lang.Boolean.valueOf(task.getOptimization.get() == Optimization.Full.name)
+            val fallback = evaluated.provider(() => full)
+            CheckIR.convention(task.getCheckIR, evaluated, fallback)
+            ProductionMode.convention(task.getProductionMode, evaluated, fallback)
+            Minify.convention(task.getMinify, evaluated, fallback)
+        )
       )
     )
 
