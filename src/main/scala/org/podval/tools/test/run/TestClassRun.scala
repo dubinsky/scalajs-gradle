@@ -28,7 +28,12 @@ object TestClassRun:
   private def writeField(value: String): String = s"${value.length}:$value"
 
   private def writeFields(array: Array[String]): String =
-    array.foldLeft("")((result, value) => result.concat(writeField(value)))
+    var result: String = ""
+    var i: Int = 0
+    while i < array.length do
+      result = result.concat(writeField(array(i)))
+      i = i + 1
+    result
 
   private def writeNames(array: Array[String]): String =
     writeField(array.length.toString).concat(writeFields(array))
@@ -84,17 +89,24 @@ object TestClassRun:
     val names: Array[String] = readFields(counted._2, count)
     names
 
+  // Worker code runs on the project's Scala library, which may be 2.12.
+  // Keep this parser on while-loops and String slices, matching Scala212Collections.
   private def readFields(string: String, count: Int): Array[String] =
-    val (fields, rest) = (0 until count).foldLeft((List.empty[String], string)):
-      case ((fields, rest), _) =>
-        val (field, next) = readField(rest)
-        (field :: fields, next)
+    val result: Array[String] = new Array[String](count)
+    var rest: String = string
+    var i: Int = 0
+    while i < count do
+      val field: (String, String) = readField(rest)
+      result(i) = field._1
+      rest = field._2
+      i = i + 1
     if rest.nonEmpty then
       throw IllegalArgumentException(s"Trailing TestClassRun data: $rest")
-    fields.reverse.toArray
+    result
 
   private def readField(string: String): (String, String) =
-    val (digits, afterDigits) = string.span(ch => ch >= '0' && ch <= '9')
+    val digits: String = string.takeWhile(ch => ch >= '0' && ch <= '9')
+    val afterDigits: String = string.drop(digits.length)
     if digits.isEmpty || !afterDigits.startsWith(":") then
       throw IllegalArgumentException(s"Invalid TestClassRun field: $string")
     val length: Int = digits.toInt
