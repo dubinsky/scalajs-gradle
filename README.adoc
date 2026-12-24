@@ -1105,6 +1105,9 @@ run {
 }
 ----
 
+`Node.js+DOM` requires `moduleKind = 'NoModule'`.
+`link` and `linkTest` reject any other combination, and `run` and `test` reject it again.
+
 https://phantomjs.org/[PhantomJS] is not supported: the project has been abandoned since 2018.
 
 https://github.com/scala-js/scala-js-env-selenium[Selenium] is not supported: the project seems to be abandoned.
