@@ -8,10 +8,12 @@ import org.scalatest.matchers.should.Matchers
 
 class NativeDependencyResolutionTest extends AnyFlatSpec, Matchers:
   "mismatchedNativeModule" should "reject a Scala Native artifact for another Scala binary version" in:
-    ScalaNativeBackend.mismatchedNativeModule("nativelib_native0.5_2.13", "3") shouldBe true
-    ScalaNativeBackend.mismatchedNativeModule("nativelib_native0.5_3", "3") shouldBe false
-    ScalaNativeBackend.mismatchedNativeModule("nativelib_native0.5_3", "2.13") shouldBe true
-    ScalaNativeBackend.mismatchedNativeModule("tools_2.12", "3") shouldBe false
+    ScalaNativeBackend.mismatchedNativeModule("nativelib_native0.5_2.13", "3", "3") shouldBe true
+    ScalaNativeBackend.mismatchedNativeModule("nativelib_native0.5_3", "3", "3") shouldBe false
+    ScalaNativeBackend.mismatchedNativeModule("nativelib_native0.5_3", "2.13", "2.13") shouldBe true
+    ScalaNativeBackend.mismatchedNativeModule("tools_2.12", "3", "3") shouldBe false
+    ScalaNativeBackend.mismatchedNativeModule("scalalib_native0.5_2.13", "3", "2.13") shouldBe false
+    ScalaNativeBackend.mismatchedNativeModule("scalalib_native0.5_2.13", "3", "3") shouldBe true
 
   "a Scala 3 native project" should "keep MUnit 1.3.7 from resolving Scala 2.13 native libraries" in:
     val scala3 = ScalaBinaryVersion.Scala3WithScala3Library.scalaVersionDefault

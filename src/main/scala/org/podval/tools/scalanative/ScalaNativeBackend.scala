@@ -78,30 +78,48 @@ object ScalaNativeBackend extends NonJvmBackend(
     project: Project,
     projectScalaLibrary: ScalaLibrary
   ): Unit =
-    val expectedSuffix: String = projectScalaLibrary.scalaVersion.crossVersion.toString
+    val backendSuffix: String = projectScalaLibrary.scalaVersion.crossVersion.toString
+    // Scala 3.8 and later use scala3lib. Earlier Scala 3 still uses scalalib for Scala 2.13.
+    val scalaLibrarySuffix: String = projectScalaLibrary.scalaVersion.binaryVersion match
+      case ScalaBinaryVersion.Scala3WithScala3Library => backendSuffix
+      case _ => projectScalaLibrary.scala2BinaryVersionPrefix.toString
     project.getDependencies.getComponents.all(
       classOf[DropMismatchedNativeLibraries],
       new Action[ActionConfiguration]:
         override def execute(configuration: ActionConfiguration): Unit =
-          configuration.params(expectedSuffix)
+          configuration.params(backendSuffix, scalaLibrarySuffix)
     )
 
-  def mismatchedNativeModule(module: String, expectedScalaSuffix: String): Boolean =
+  def mismatchedNativeModule(
+    module: String,
+    backendScalaSuffix: String,
+    scalaLibrarySuffix: String
+  ): Boolean =
     val marker: String = s"_${artifactSuffix.get}_"
     val index: Int = module.lastIndexOf(marker)
-    index >= 0 && module.substring(index + marker.length) != expectedScalaSuffix
+    if index < 0 then false
+    else
+      val suffix: String = module.substring(index + marker.length)
+      suffix != backendScalaSuffix &&
+        !(module.startsWith("scalalib_") && suffix == scalaLibrarySuffix)
 
 // Drops Scala Native libraries published for a different Scala binary version
 // from every resolved component. portable-scala-reflect's Scala 3 native consumers
 // still need that library's 2.13 artifact, but not its 0.5.2 Scala 2.13 native libraries.
+// Scala 3 before 3.8 still links scalalib for Scala 2.13.
 abstract class DropMismatchedNativeLibraries @Inject() (
-  expectedScalaSuffix: String
+  backendScalaSuffix: String,
+  scalaLibrarySuffix: String
 ) extends ComponentMetadataRule:
   override def execute(context: ComponentMetadataContext): Unit =
     def drop(dependencies: DirectDependenciesMetadata): Unit =
       dependencies.removeIf: dependency =>
         dependency.getGroup == "org.scala-native" &&
-          ScalaNativeBackend.mismatchedNativeModule(dependency.getName, expectedScalaSuffix)
+          ScalaNativeBackend.mismatchedNativeModule(
+            dependency.getName,
+            backendScalaSuffix,
+            scalaLibrarySuffix
+          )
 
     context.getDetails.allVariants: variant =>
       variant.withDependencies(new Action[DirectDependenciesMetadata]:
