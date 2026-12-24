@@ -25,7 +25,11 @@ object PathLookup:
     if !file.isFile then false
     else if Os.get == Os.Windows then true
     else
-      val permissions: Set[PosixFilePermission] = Files.getPosixFilePermissions(file.toPath).asScala.toSet
-      permissions.contains(PosixFilePermission.OWNER_EXECUTE) ||
-        permissions.contains(PosixFilePermission.GROUP_EXECUTE) ||
-        permissions.contains(PosixFilePermission.OTHERS_EXECUTE)
+      try
+        val permissions: Set[PosixFilePermission] = Files.getPosixFilePermissions(file.toPath).asScala.toSet
+        permissions.contains(PosixFilePermission.OWNER_EXECUTE) ||
+          permissions.contains(PosixFilePermission.GROUP_EXECUTE) ||
+          permissions.contains(PosixFilePermission.OTHERS_EXECUTE)
+      catch
+        case _: UnsupportedOperationException => file.canExecute
+        case _: java.io.IOException => false
