@@ -17,11 +17,15 @@ description = 'Gradle plugin for cross-compiling to JVM, Scala.js and Scala Nati
 podvalPublish {
   orgName = 'Podval Group'
   orgUrl = 'https://www.podval.org'
-  developerId = 'dub'
-  developerName = 'Leonid Dubinsky'
   developerEmail = 'dub@podval.org'
-  developerUrl = 'https://dub.podval.org'
-  developerTimezone = '-5'
+  // Published 0.6.0 has no developerId, developerName, developerUrl, or developerTimezone.
+  // This repository still applies that pin, so those fields are set only when the plugin has them.
+  if (project.extensions.getByName('podvalPublish').hasProperty('developerId')) {
+    developerId = 'dub'
+    developerName = 'Leonid Dubinsky'
+    developerUrl = 'https://dub.podval.org'
+    developerTimezone = '-5'
+  }
 }
 
 scala.scalaVersion = version_scala
