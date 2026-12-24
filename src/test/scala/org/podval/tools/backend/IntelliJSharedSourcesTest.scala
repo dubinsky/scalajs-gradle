@@ -19,9 +19,12 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
     hasDir(output, "CONFIG_SCALA", "shared/src/main/scala") shouldBe true
     hasDir(output, "CONFIG_SCALA", "shared/src/main/scala-3") shouldBe true
     hasDir(output, "CONFIG_RESOURCES", "shared/src/main/resources") shouldBe true
+    hasDir(output, "CONFIG_TEST_SCALA", "shared/src/test/scala") shouldBe true
     compiled(project, "shared/Shared.class") shouldBe true
     compiled(project, "shared/Only3.class") shouldBe true
     compiled(project, "jvm/Use.class") shouldBe true
+    compiledTest(project, "shared/SharedTest.class") shouldBe true
+    compiledTest(project, "jvm/UseTest.class") shouldBe true
     resourceCopied(project) shouldBe true
 
   it should "copy a shared directory added as a String srcDir" in:
@@ -40,16 +43,28 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
     hasDir(first, "CONFIG_SCALA", "shared/src/main/scala") shouldBe false
     hasDir(first, "CONFIG_SCALA", "shared/src/main/scala-3") shouldBe false
     hasDir(first, "CONFIG_RESOURCES", "shared/src/main/resources") shouldBe false
+    hasDir(first, "CONFIG_TEST_SCALA", "shared/src/test/scala") shouldBe false
     compiled(project, "shared/Shared.class") shouldBe true
     compiled(project, "shared/Only3.class") shouldBe true
     compiled(project, "jvm/Use.class") shouldBe true
+    compiledTest(project, "shared/SharedTest.class") shouldBe true
+    compiledTest(project, "jvm/UseTest.class") shouldBe true
     resourceCopied(project) shouldBe true
 
     writeUse(project, extra = false, marker = 2)
+    Files.write(
+      File(project.projectDir, "jvm/src/main/scala/jvm/UseAgain.scala"),
+      """package jvm
+        |
+        |object UseAgain:
+        |  def marker: Int = Use.marker
+        |""".stripMargin
+    )
     val second = project.build("--info", "report")
     second should include("Reusing configuration cache")
     compiled(project, "shared/Shared.class") shouldBe true
     compiled(project, "jvm/Use.class") shouldBe true
+    compiled(project, "jvm/UseAgain.class") shouldBe true
 
   private def mixedProject(
     caseName: String,
@@ -95,6 +110,22 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
     )
     Files.write(File(testProject.projectDir, "shared/src/main/resources/shared.txt"), "shared\n")
     Files.write(File(testProject.projectDir, "jvm/src/main/resources/jvm.txt"), "jvm\n")
+    Files.write(
+      File(testProject.projectDir, "shared/src/test/scala/shared/SharedTest.scala"),
+      """package shared
+        |
+        |object SharedTest:
+        |  def marker: Int = 11
+        |""".stripMargin
+    )
+    Files.write(
+      File(testProject.projectDir, "jvm/src/test/scala/jvm/UseTest.scala"),
+      """package jvm
+        |
+        |object UseTest:
+        |  def marker: Int = shared.SharedTest.marker
+        |""".stripMargin
+    )
     if extraSharedSrcDir then
       Files.write(
         File(testProject.projectDir, "shared/src/main/scala-extra/shared/Extra.scala"),
@@ -133,10 +164,11 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
       |gradle.projectsEvaluated {
       |  println 'CONFIG_SCALA ' + sourcePaths(project(':jvm').sourceSets.main.scala.srcDirs)
       |  println 'CONFIG_RESOURCES ' + sourcePaths(project(':jvm').sourceSets.main.resources.srcDirs)
+      |  println 'CONFIG_TEST_SCALA ' + sourcePaths(project(':jvm').sourceSets.test.scala.srcDirs)
       |}
       |
       |tasks.register('report') {
-      |  dependsOn ':jvm:compileScala', ':jvm:processResources'
+      |  dependsOn ':jvm:compileScala', ':jvm:processResources', ':jvm:compileTestScala'
       |}
       |""".stripMargin
 
@@ -149,6 +181,9 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
 
   private def compiled(project: TestProject, classFile: String): Boolean =
     File(project.projectDir, s"jvm/build/classes/scala/main/$classFile").isFile
+
+  private def compiledTest(project: TestProject, classFile: String): Boolean =
+    File(project.projectDir, s"jvm/build/classes/scala/test/$classFile").isFile
 
   private def resourceCopied(project: TestProject): Boolean =
     File(project.projectDir, "jvm/build/resources/main/shared.txt").isFile
