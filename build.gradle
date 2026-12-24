@@ -122,6 +122,13 @@ tasks.withType(Test).configureEach {
   if (value != null) {
     systemProperty('org.podval.tools.test.nestedMaxHeap', value)
   }
+  testLogging {
+    events = ['started', 'failed']
+    exceptionFormat = 'full'
+    showExceptions = true
+    showCauses = true
+    showStackTraces = true
+  }
 }
 
 tasks.register('writeVersions', JavaExec) {
