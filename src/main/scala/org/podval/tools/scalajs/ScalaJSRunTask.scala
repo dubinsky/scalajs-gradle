@@ -13,7 +13,7 @@ import scala.reflect.ClassTag
 trait ScalaJSRunTask[L <: ScalaJSLinkTask : ClassTag] extends RunTask[ScalaJSBackend.type, L] with NodeProjectTask:
   @Input def getJsEnv: Property[String]
 
-  // Copied from the link task during configuration. The run task does not keep that task.
+  // Wired from the link task. The run task does not keep that task.
   @Input def getLinkedModuleKind: Property[String]
 
   @Input def getLinkedUseWebAssembly: Property[Boolean]
@@ -28,8 +28,8 @@ trait ScalaJSRunTask[L <: ScalaJSLinkTask : ClassTag] extends RunTask[ScalaJSBac
 
   final override def acceptLinkTask(provider: TaskProvider[L]): Unit =
     val link: L = provider.get
-    getLinkedModuleKind.set(link.getModuleKind.get)
-    getLinkedUseWebAssembly.set(link.getUseWebAssembly.get)
+    getLinkedModuleKind.set(link.getModuleKind)
+    getLinkedUseWebAssembly.set(link.getUseWebAssembly)
     getLinkedJsDirectory.set(link.getJSDirectory)
     getLinkedReportBin.set(link.getReportBinFile)
     // The link task reads the consumer jsEnv so Node.js+DOM with a module kind other than
