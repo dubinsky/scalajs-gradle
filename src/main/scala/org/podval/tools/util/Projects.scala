@@ -17,8 +17,6 @@ object Projects:
   def projectDir(project: Project): File = project.getProjectDir
   
   def projectDirName(project: Project): String = projectDir(project).getName
-  
-  def subProjects(project: Project): Set[String] = Files.listDirectories(projectDir(project)).toSet.map(_.getName)
 
   // We look up projects by their *directory* names, not by their *project* names,
   // so `Option(project.findProject(name))` does not do it for projects renamed in `settings.gradle` ;)
