@@ -43,6 +43,7 @@ final class SingleBackendProject(
     sharedProjects.map(_.project).foreach(addSharedSources)
 
     val extension: BackendExtension = BackendExtension.get(project)
+    extension.recheckScalaLibrary()
     val projectScalaLibrary = extension.getScalaLibrary
     // A single-backend project is not a mixed child, so nothing else attaches scala-x.
     // Mixed children already queue this scan; adding the directories again is idempotent.

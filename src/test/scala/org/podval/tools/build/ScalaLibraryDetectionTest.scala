@@ -22,7 +22,21 @@ class ScalaLibraryDetectionTest extends AnyFlatSpec, Matchers:
     output should include(scala212.version.toString)
     output should include(scala213.version.toString)
 
-  private def project(caseName: String, extraLibrary: Option[ScalaVersion.Known]): TestProject =
+  "two scala-library versions after testFramework" should "fail and name both versions" in:
+    val output: String = project(
+      "two-versions-after-test-framework",
+      extraLibrary = Some(scala212),
+      detectBeforeExtraLibrary = true
+    ).buildAndFail("help")
+    output should include("Multiple scala-library versions")
+    output should include(scala212.version.toString)
+    output should include(scala213.version.toString)
+
+  private def project(
+    caseName: String,
+    extraLibrary: Option[ScalaVersion.Known],
+    detectBeforeExtraLibrary: Boolean = false
+  ): TestProject =
     val testProject: TestProject = TestProject(Seq("scala-library-detection", caseName))
     val writer = testProject.writer(None)
     writer.writeSettings(Seq(
@@ -34,6 +48,11 @@ class ScalaLibraryDetectionTest extends AnyFlatSpec, Matchers:
     val extra: String = extraLibrary.fold("")(version =>
       s"implementation 'org.scala-lang:scala-library:$version'"
     )
+    // testFramework reads the Scala library while dependencies {} is still running.
+    val detect: String =
+      if detectBeforeExtraLibrary then
+        "testImplementation scalaBackend.testFramework(org.podval.tools.test.framework.MUnit)"
+      else ""
     writer.writeBuild(Seq(
       """plugins {
         |  id 'org.podval.tools.scala' version '0.0.0'
@@ -41,6 +60,7 @@ class ScalaLibraryDetectionTest extends AnyFlatSpec, Matchers:
         |""".stripMargin,
       Fragments.scalaVersion(scala213),
       s"""dependencies {
+         |  $detect
          |  $extra
          |}
          |""".stripMargin
