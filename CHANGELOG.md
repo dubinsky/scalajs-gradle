@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Scala Native projects ignore `org.scala-native` artifacts published for a different Scala binary version.
+  MUnit 1.3.7 depends on `portable-scala-reflect_native0.5_2.13`, and that POM still pulls Scala Native 0.5.2 libraries for Scala 2.13.
 - README uses a live Gradle Plugin Portal badge. Install snippets keep `{version-plugin}`.
 - The weekly dependency-updates job can run executable `.podval/dependency-updates`.
   That hook applies leftover report rows whose versions live on Scala owners, then runs
