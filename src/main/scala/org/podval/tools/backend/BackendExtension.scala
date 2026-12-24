@@ -51,6 +51,15 @@ abstract class BackendExtension @Inject(
     require(result.scalaVersion == getScalaVersionFromScalaExtension)
     result
 
+  // testFramework and scalaDependency can read the library while dependencies {} is still running.
+  // A later scala-library declaration is visible only after the build script finishes.
+  final def recheckScalaLibrary(): Unit =
+    val detected: ScalaLibrary = ScalaLibrary.fromImplementationConfiguration(project)
+    require(
+      detected.scalaVersion == getScalaLibrary.scalaVersion,
+      s"Scala library changed from $getScalaLibrary to $detected"
+    )
+
   final def getPluginScalaBinaryVersion: Version = getPluginScalaLibrary.scalaBinaryVersionPrefix
   final def getPluginScala2BinaryVersion: Version = getPluginScalaLibrary.scala2BinaryVersionPrefix
   final lazy val getPluginScalaLibrary: ScalaLibrary = ScalaLibrary.fromAmbientClasspath(project)

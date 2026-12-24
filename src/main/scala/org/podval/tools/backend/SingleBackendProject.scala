@@ -46,6 +46,7 @@ final class SingleBackendProject(
     sharedProjects.map(_.project).foreach(addSharedSources)
 
     val extension: BackendExtension = BackendExtension.get(project)
+    extension.recheckScalaLibrary()
     val projectScalaLibrary = extension.getScalaLibrary
     // Scan this project's Scala version. Shared copies attach matching sibling roots after this
     // when the share is evaluated later.
