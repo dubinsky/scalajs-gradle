@@ -1,6 +1,9 @@
 package org.podval.tools.node
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermission
+import scala.jdk.CollectionConverters.SetHasAsScala
 
 object PathLookup:
   def find(command: String, path: String): Option[File] =
@@ -10,8 +13,19 @@ object PathLookup:
       .map(_.trim)
       .filter(_.nonEmpty)
       .map(directory => File(directory, command))
-      .find(file => file.isFile && file.canExecute)
+      .find(executable)
 
   def nodeCommand(windows: Boolean): String = if windows then "node.exe" else "node"
 
   def npmCommand(windows: Boolean): String = if windows then "npm.cmd" else "npm"
+
+  // File.canExecute is true for root even when no execute bit is set.
+  // Read the mode bits on Unix so a non-executable PATH entry does not win.
+  private def executable(file: File): Boolean =
+    if !file.isFile then false
+    else if Os.get == Os.Windows then true
+    else
+      val permissions: Set[PosixFilePermission] = Files.getPosixFilePermissions(file.toPath).asScala.toSet
+      permissions.contains(PosixFilePermission.OWNER_EXECUTE) ||
+        permissions.contains(PosixFilePermission.GROUP_EXECUTE) ||
+        permissions.contains(PosixFilePermission.OTHERS_EXECUTE)
