@@ -44,7 +44,9 @@ object IntelliJSharedSources:
       ))
 
   private def attachToTask(task: Task, attachments: Seq[Attachment]): Unit =
-    val sourceSetName: String = if task.getName.contains("Test") then "test" else "main"
+    // Gradle names the test sources archive `testSourcesJar`, which does not contain `Test`.
+    val sourceSetName: String =
+      if task.getName.startsWith("test") || task.getName.contains("Test") then "test" else "main"
     attachments.filter(_.sourceSetName == sourceSetName).foreach: attachment =>
       if attachment.resources then
         task match
