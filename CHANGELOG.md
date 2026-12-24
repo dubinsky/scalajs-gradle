@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- This repository's `podvalPublish` sets `developerId`, `developerName`, `developerUrl`, and `developerTimezone`
+  when the applied conventions plugin has those properties.
+  Published `org.podval.conventions` `0.6.0` does not.
 - Default Node.js is 26.15.1.
 - The weekly dependency-updates hook tracks the latest stable Node.js release from `nodejs.org/dist/index.json`,
   including a new stable major, and rewrites `NodeInstaller.versionDefault`.
