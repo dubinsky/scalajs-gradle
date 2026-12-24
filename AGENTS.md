@@ -1,9 +1,11 @@
 # scalajs-gradle
 
 This repo's gate is `./gradlew check`.
-CI runs `./gradlew --no-daemon build`.
+GitHub CI covers that gate with `./gradlew --no-daemon build`.
+Do not run `./gradlew check` locally before opening a draft pull request.
+Run targeted local checks and tests while iterating.
 A green CI run has taken 21 minutes, and a cold `./gradlew build` takes about 25.
-Wait 40 minutes for `./gradlew check`.
+When `./gradlew check` is run locally — a desktop run, or debugging a CI failure — wait 40 minutes.
 Block the shell for that whole command.
 When the shell timeout is in milliseconds, that is 2400000.
 A return at 10 minutes or at 15 minutes is not the result.
@@ -31,7 +33,10 @@ A plugin-version change still runs `writeVersions`.
 `VersionsWriter` does not write that file.
 Update that map in the same commit that changes a `versionDefault`.
 
-A change here is not done until `cross-compile-example` has run `./gradlew build`, when that checkout is present.
+`cross-compile-example` `./gradlew build` is verification that GitHub CI of this repository does not run.
+Do not run it before opening a draft pull request.
+Run it once the change needs to be ready for review, when that checkout is present.
+A change here is not done until that build has passed.
 Run it from that checkout.
 That one build compiles and tests every Scala version in the settings map.
 Wait 60 minutes.
