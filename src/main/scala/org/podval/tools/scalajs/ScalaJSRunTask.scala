@@ -32,6 +32,9 @@ trait ScalaJSRunTask[L <: ScalaJSLinkTask : ClassTag] extends RunTask[ScalaJSBac
     getLinkedUseWebAssembly.set(link.getUseWebAssembly.get)
     getLinkedJsDirectory.set(link.getJSDirectory)
     getLinkedReportBin.set(link.getReportBinFile)
+    // The link task reads the consumer jsEnv so Node.js+DOM with a module kind other than
+    // NoModule fails at link time. A later change to this run task still fails at run.
+    link.getJsEnv.set(getJsEnv)
 
   final override protected def run: ScalaJSRun = ScalaJSRun(
     jsEnvKind = JSEnvKind(getJsEnv),

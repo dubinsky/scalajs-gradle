@@ -2,8 +2,10 @@ package org.podval.tools.nonjvm
 
 import org.podval.tools.build.{Backend, ScalaBinaryVersion}
 import org.podval.tools.test.testproject.{Fragments, TestProject}
+import org.podval.tools.util.Files
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import java.io.File
 
 class LinkerOptionsTest extends AnyFlatSpec, Matchers:
   private val scala3 = ScalaBinaryVersion.Scala3WithScala3Library.scalaVersionDefault
@@ -82,6 +84,41 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
     val project = write("js-boolean-case", "js", Seq(jsReport))
     val output = project.build("report", "-Porg.podval.tools.scalajs.prettyPrint=TRUE")
     output should include("PRETTY_PRINT true")
+
+  it should "reject Node.js+DOM with ESModule at link time" in:
+    val runProject = write(
+      "js-dom-esmodule-link",
+      "js",
+      Seq(
+        """link {
+          |  moduleKind = 'ESModule'
+          |}
+          |run {
+          |  jsEnv = 'Node.js+DOM'
+          |}
+          |""".stripMargin
+      )
+    )
+    writeMainSource(runProject)
+    runProject.buildAndFail("link") should include("`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`")
+
+    val testProject = write(
+      "js-dom-esmodule-testlink",
+      "js",
+      Seq(
+        """tasks.named('linkTest') {
+          |  moduleKind = 'ESModule'
+          |}
+          |test {
+          |  jsEnv = 'Node.js+DOM'
+          |}
+          |""".stripMargin
+      )
+    )
+    writeMainSource(testProject)
+    writeTestSource(testProject)
+    testProject.buildAndFail("linkTest") should include("`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`")
+
 
   "Scala Native link" should "default optimize to true and name a static library" in:
     val project = write("native-defaults", "native", Seq(nativeReport))
@@ -174,6 +211,23 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       Fragments.scalaVersion(scala3)
     ) ++ fragments)
     testProject
+
+  private def writeMainSource(project: TestProject): Unit =
+    Files.write(
+      File(project.projectDir, "src/main/scala/example/Main.scala"),
+      """package example
+        |object Main:
+        |  def main(args: Array[String]): Unit = ()
+        |""".stripMargin
+    )
+
+  private def writeTestSource(project: TestProject): Unit =
+    Files.write(
+      File(project.projectDir, "src/test/scala/example/MainTest.scala"),
+      """package example
+        |class MainTest
+        |""".stripMargin
+    )
 
   private def taskWins: String =
     """link {

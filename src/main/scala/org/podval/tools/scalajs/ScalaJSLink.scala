@@ -41,15 +41,9 @@ final class ScalaJSLink(
     abort = abort
   )
 
-  private def moduleKindSJS: ModuleKindSJS = moduleKind match
-    case ModuleKind.NoModule => ModuleKindSJS.NoModule
-    case ModuleKind.ESModule => ModuleKindSJS.ESModule
-    case ModuleKind.CommonJSModule => ModuleKindSJS.CommonJSModule
+  private def moduleKindSJS: ModuleKindSJS = ScalaJSLink.moduleKindSJS(moduleKind)
 
   override def link(): Unit =
-    if !StandardConfig.isValidJSHeader(settings.jsHeader) then
-      abort("Invalid `jsHeader`: it must be empty or a JS comment that ends with a UNIX new line.")
-
     val semantics: Semantics =
       (if optimization == Optimization.Full then Semantics.Defaults.optimized else Semantics.Defaults)
         .withProductionMode(settings.productionMode)
@@ -129,6 +123,11 @@ final class ScalaJSLink(
         abort(s"ScalaJS link error: ${e.getMessage}")
 
 object ScalaJSLink:
+  def moduleKindSJS(moduleKind: ModuleKind): ModuleKindSJS = moduleKind match
+    case ModuleKind.NoModule       => ModuleKindSJS.NoModule
+    case ModuleKind.ESModule       => ModuleKindSJS.ESModule
+    case ModuleKind.CommonJSModule => ModuleKindSJS.CommonJSModule
+
   def module(
     jsEnvKind: JSEnvKind,
     moduleKind: ModuleKind,
@@ -147,10 +146,7 @@ object ScalaJSLink:
       .getOrElse(abort(s"Linking report does not have a module named 'main'. See $reportBinFile."))
 
     given CanEqual[ModuleKindSJS, ModuleKindSJS] = CanEqual.derived
-    val moduleKindSJS: ModuleKindSJS = moduleKind match
-      case ModuleKind.NoModule => ModuleKindSJS.NoModule
-      case ModuleKind.ESModule => ModuleKindSJS.ESModule
-      case ModuleKind.CommonJSModule => ModuleKindSJS.CommonJSModule
+    val moduleKindSJS: ModuleKindSJS = ScalaJSLink.moduleKindSJS(moduleKind)
 
     require(
       moduleKindSJS == module.moduleKind,

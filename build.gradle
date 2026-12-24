@@ -63,6 +63,8 @@ dependencies {
 
   // test framework used to test this project
   testImplementation "org.scalatest:scalatest_3:$version_framework_scalatest"
+  // LinkerSettings calls StandardConfig.isValidJSHeader in-process.
+  testImplementation "org.scala-js:scalajs-linker_2.13:$version_scalajs"
 }
 
 ext.scalaTags = [

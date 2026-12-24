@@ -38,6 +38,9 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
 
   @Input def getEsVersion: Property[String]
 
+  // Copied from the paired run or test task. jsEnv stays a run/test setting.
+  @Input def getJsEnv: Property[String]
+
   @OutputDirectory final def getJSDirectory: File = outputFile("js")
   @OutputFile final def getReportTextFile: File = outputFile("linking-report.txt")
   @OutputFile final def getReportBinFile : File = outputFile("linking-report.bin")
@@ -58,7 +61,8 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
       sourceMap = SourceMap(getSourceMap),
       checkIR = CheckIR(getCheckIR),
       jsHeader = getJsHeader.get,
-      productionMode = ProductionMode(getProductionMode)
+      productionMode = ProductionMode(getProductionMode),
+      jsEnv = JSEnvKind(getJsEnv)
     ),
     moduleInitializers = moduleInitializers,
     isTest = isTest,
@@ -83,6 +87,7 @@ object ScalaJSLinkTask:
         PrettyPrint.convention(task.getPrettyPrint, providers)
         SourceMap.convention(task.getSourceMap, providers)
         JsHeader.convention(task.getJsHeader, providers)
+        JSEnvKind.convention(task.getJsEnv)
         Named.listConvention(
           task.getSmallModulesFor,
           providers,

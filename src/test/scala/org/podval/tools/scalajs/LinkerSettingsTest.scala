@@ -11,7 +11,9 @@ class LinkerSettingsTest extends AnyFlatSpec, Matchers:
     moduleKind: ModuleKind = ModuleKind.NoModule,
     useWebAssembly: Boolean = false,
     moduleSplitStyle: ModuleSplitStyle = ModuleSplitStyle.FewestModules,
-    esVersion: ESVersion = ESVersion.ES2015
+    esVersion: ESVersion = ESVersion.ES2015,
+    jsHeader: String = "",
+    jsEnv: JSEnvKind = JSEnvKind.NodeJS
   ): LinkerSettings = LinkerSettings(
     moduleKind = moduleKind,
     useWebAssembly = useWebAssembly,
@@ -23,8 +25,9 @@ class LinkerSettingsTest extends AnyFlatSpec, Matchers:
     minify = false,
     sourceMap = true,
     checkIR = false,
-    jsHeader = "",
-    productionMode = false
+    jsHeader = jsHeader,
+    productionMode = false,
+    jsEnv = jsEnv
   )
 
   "the default link settings" should "be valid" in:
@@ -67,3 +70,20 @@ class LinkerSettingsTest extends AnyFlatSpec, Matchers:
       useWebAssembly = true,
       esVersion = ESVersion.ES2022
     )
+
+  "jsHeader" should "be empty or a JS comment that ends with a UNIX newline" in:
+    settings(jsHeader = "// header\n")
+    val caught: GradleException = intercept[GradleException]:
+      settings(jsHeader = "not a comment")
+    caught.getMessage shouldBe "Invalid `jsHeader`: it must be empty or a JS comment that ends with a UNIX new line."
+
+  "Node.js+DOM" should "require NoModule" in:
+    settings(jsEnv = JSEnvKind.JSDOMNodeJS)
+
+    val esModule: GradleException = intercept[GradleException]:
+      settings(moduleKind = ModuleKind.ESModule, jsEnv = JSEnvKind.JSDOMNodeJS)
+    esModule.getMessage shouldBe "`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`"
+
+    val commonJS: GradleException = intercept[GradleException]:
+      settings(moduleKind = ModuleKind.CommonJSModule, jsEnv = JSEnvKind.JSDOMNodeJS)
+    commonJS.getMessage shouldBe "`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`"
