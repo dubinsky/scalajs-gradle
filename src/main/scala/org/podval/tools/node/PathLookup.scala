@@ -10,7 +10,7 @@ object PathLookup:
       .map(_.trim)
       .filter(_.nonEmpty)
       .map(directory => File(directory, command))
-      .find(_.isFile)
+      .find(file => file.isFile && file.canExecute)
 
   def nodeCommand(windows: Boolean): String = if windows then "node.exe" else "node"
 
