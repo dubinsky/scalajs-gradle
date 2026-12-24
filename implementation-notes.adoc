@@ -242,6 +242,22 @@ I had to modify three Gradle files...
 I even made a https://github.com/gradle/gradle/pull/24088[pull request] to add flexibility in this regard to Gradle -
 but then I realized that I can encode additional information I need to get to the worker in the test class name!
 
+On the JVM, `WriteTestDefinitionProcessor` puts that encoding in a `ClassTestDefinition` id, and
+`ReadTestDefinitionProcessor` reconstructs the `TestClassRun` in the worker.
+
+The first encoding joined the nine fields with `---`, and joined test names and wildcards with `-,-`.
+I did not want quoting, and I did not want the result made unreadable by using string length, so I assumed those
+separators would not occur in test names.
+A `--tests` name can contain `---`, `-,-`, or a trailing empty entry, and that shifted the fields
+(https://github.com/dubinsky/scalajs-gradle/issues/196[#196]).
+
+The encoding is now length-prefixed, so a test name may contain any characters, including an empty name.
+Each field is `<length>:<value>`.
+A names array is a length-prefixed count, then that many length-prefixed names.
+The nine fields are the sbt framework name, the class name, whether the class was explicitly specified, the test names,
+the test wildcards, whether the fingerprint is annotated, the annotation or superclass name, whether the class is a
+module, and either `<dummy>` or whether a no-arg constructor is required.
+
 === Test Events
 Turns out that IntelliJ Idea integration only works when all the calls to the IJ listener happen from the same thread
 (it probably uses some thread-local variable to set up cross-process communications).
