@@ -89,7 +89,7 @@ object Artifact:
 
         publishing.getPublications.withType(classOf[MavenPublication]).configureEach: (publication: MavenPublication) =>
           val current: String = publication.getArtifactId
-          if current == projectName && !current.endsWith(".gradle.plugin") then
+          if (current == projectName || current == archivesName) && !current.endsWith(".gradle.plugin") then
             publication.setArtifactId(published)
             val publicationName: String = publication.getName
             // The marker id is assigned after create, so a suffix here is temporary.
