@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Node `node -v` keeps a path with spaces as one argument. An unset Node version walks `PATH` in Java, including
+  `node.exe` and `npm.cmd` on Windows.
 - Derived Scala.js link defaults and Scala Native `buildTarget` are read after a build-script `afterEvaluate`.
   An empty Scala Native `mainClass` is treated as absent, so `buildTarget` stays `library-dynamic`.
 - Mixed-backend layout uses included child projects only. A share directory Gradle never included is ignored.
