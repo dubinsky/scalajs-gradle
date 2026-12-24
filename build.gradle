@@ -37,6 +37,7 @@ dependencies {
 
   // for running tests
   compileOnly "org.scala-sbt:test-interface:$version_sbt_test_interface"
+  testImplementation "org.scala-sbt:test-interface:$version_sbt_test_interface"
 
   // Scala.js support
   compileOnly "org.scala-js:scalajs-linker_2.13:$version_scalajs"

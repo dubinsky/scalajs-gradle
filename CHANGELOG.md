@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Test class display names no longer end with a quote. Forked test definitions use length-prefixed fields, so a
+  `--tests` name may contain `---`, `-,-`, or a trailing empty entry.
 - Node `node -v` keeps a path with spaces as one argument. An unset Node version walks `PATH` in Java, including
   `node.exe` and `npm.cmd` on Windows.
 - Derived Scala.js link defaults and Scala Native `buildTarget` are read after a build-script `afterEvaluate`.
