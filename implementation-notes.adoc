@@ -613,6 +613,8 @@ I want to thank all those who worked with me on these issues and fixes.
 * _https://github.com/scala-native/scala-native/pull/4427[pull/4427]_ _Remove spurious dependencies of test-runner._
   Thank you to https://github.com/ekrich[ekrich] for working with me on the typo fixes included in this pull request and
   to https://github.com/WojciechMazur[WojciechMazur] for accepting my contribution.
+* https://github.com/scala-native/scala-native/issues/5898[issues/5898] _NativeRPC.send is unsynchronized and can
+  interleave length/body frames across threads, hanging ComRunner._
 
 - https://github.com/gradle/gradle[Gradle]:
 * _https://github.com/gradle/gradle/pull/32656[pull/32656]_
