@@ -75,3 +75,42 @@ abstract class SingleProject(project: Project) extends BackendProject(project):
       f(sourceSetGetter, prefix, directorySetGetter)
         .filterNot(existing.contains)
         .foreach(directorySet.srcDir)
+
+  // Snapshot shared directories during configuration.
+  // IntelliJ attaches them later, and a task action cannot capture Project
+  // or a SourceDirectorySet.
+  // Version-specific shared roots stay off the copy; matching siblings are included
+  // from those parents, including a share that has resources-3 and no plain resources directory.
+  final protected def sharedSourceAttachments(shared: Project): Seq[IntelliJSharedSources.Attachment] =
+    val scalaVersion: Version = BackendExtension.get(project).getScalaLibrary.scalaVersion.version
+    val versionSuffixes: Seq[String] = 1
+      .to(scalaVersion.length)
+      .map(scalaVersion.take)
+      .map(_.toString)
+    for
+      (sourceSetName, sourceSetGetter) <- Seq(
+        ("main", Configurations.mainSourceSet),
+        ("test", Configurations.testSourceSet)
+      )
+      (resources, prefix, directorySetGetter) <- Seq[(Boolean, String, SourceSet => SourceDirectorySet)](
+        (false, "scala"    , Extensions.getByType(_, classOf[ScalaSourceDirectorySet])),
+        (true , "resources", _.getResources)
+      )
+    yield
+      val sharedDirectories: Seq[File] =
+        IntelliJSharedSources.directories(directorySetGetter(sourceSetGetter(shared)))
+      val plain: Seq[File] = sharedDirectories.filterNot(SingleBackendProject.isVersionSpecific)
+      val matching: Seq[File] = sharedDirectories
+        .filter(SingleBackendProject.isVersionSpecific)
+        .flatMap(directory => Option(directory.getParentFile))
+        .distinct
+        .flatMap(Files.listDirectories)
+        .filter(file => Strings
+          .detectPrefix(file.getName, s"$prefix-")
+          .exists(versionSuffixes.contains)
+        )
+      IntelliJSharedSources.Attachment(
+        sourceSetName = sourceSetName,
+        resources = resources,
+        directories = (plain ++ matching).distinct
+      )

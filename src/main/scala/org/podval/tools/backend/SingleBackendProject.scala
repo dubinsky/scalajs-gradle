@@ -104,7 +104,7 @@ final class SingleBackendProject(
           extraParents
         )
       if !isRunningInIntelliJ then addAndScan()
-      else IntelliJSharedSources.defer(project, shared, () => addAndScan())
+      else IntelliJSharedSources.defer(project, shared, sharedSourceAttachments(shared))
       ScalaNativeLinkTask.refreshSourceDirectories(project)
 
     // afterEvaluate throws once the project is evaluated.
@@ -113,5 +113,5 @@ final class SingleBackendProject(
     else shared.afterEvaluate(_ => attach())
 
 object SingleBackendProject:
-  private def isVersionSpecific(directory: File): Boolean =
+  private[backend] def isVersionSpecific(directory: File): Boolean =
     directory.getName.startsWith("scala-") || directory.getName.startsWith("resources-")

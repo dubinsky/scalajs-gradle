@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - A mixed backend that sets its own Scala version compiles only that version's `scala-` and `resources-` roots.
 - Scala.js and Scala Native tests run on the Gradle task thread. Framework detection and test execution share one
   test-adapter process, so a Scala Native `test` task starts one `*-debug-test` binary.
+- Mixed-backend shared source directories are read with `SourceDirectorySet.getSrcDirs`.
+  IntelliJ attaches those directories in `doFirst` without capturing `Project`, so the configuration cache can store the build.
 - Scala.js `link` and `linkTest` fail when the paired `run` or `test` uses `jsEnv = 'Node.js+DOM'` and
   `moduleKind` is not `NoModule`. `run` and `test` still reject that combination.
 - A Maven publication whose `artifactId` equals `base.archivesName` uses that name plus the artifact suffix,
