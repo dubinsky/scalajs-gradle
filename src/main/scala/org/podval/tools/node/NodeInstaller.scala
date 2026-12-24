@@ -45,6 +45,7 @@ object NodeInstaller extends Installer[Node]:
   // An explicit version is installed even when node is on PATH.
   // An unset version prefers the node and npm paths found here, and still resolves the default
   // distribution so execution can unpack it when those paths are gone.
+  // FreeBSD has no nodejs.org distribution. PATH node is enough when the version is unset.
   def wireDistribution(
     project: Project,
     version: Option[Version],
@@ -55,13 +56,17 @@ object NodeInstaller extends Installer[Node]:
   ): Unit =
     val providers: ProviderFactory = project.getProviders
     prepare(providers)
-    val effective: Version = version.getOrElse(versionDefault)
-    archive.set(resolveArchive(project, effective))
-    installRoot.set(installationRoot(Projects.gradleUserHomeDir(project), effective))
-    systemNodeOnPath(providers).foreach { (node, npm) =>
+    val pathNode: Option[(File, File)] = systemNodeOnPath(providers)
+    pathNode.foreach { (node, npm) =>
       systemNode.set(node)
       systemNpm.set(npm)
     }
+    if !distributionSupported then
+      requirePathNode(version, pathNode.isDefined)
+    else
+      val effective: Version = version.getOrElse(versionDefault)
+      archive.set(resolveArchive(project, effective))
+      installRoot.set(installationRoot(Projects.gradleUserHomeDir(project), effective))
 
   def rememberClassifier(value: String): Unit = synchronized {
     rememberedClassifier = Some(value)
@@ -92,6 +97,7 @@ object NodeInstaller extends Installer[Node]:
   ))
 
   // rememberedClassifier wins after a configuration-cache restore. computedClassifier is this JVM's fallback.
+  // FreeBSD throws: nodejs.org does not publish that distribution.
   override def classifier: Option[String] = synchronized {
     rememberedClassifier.orElse {
       computedClassifier.orElse {
@@ -102,21 +108,32 @@ object NodeInstaller extends Installer[Node]:
     }
   }
 
-  private def computeClassifier(): String =
-    val osName: String = os match
-      case Os.Windows => "win"
-      case Os.Mac     => "darwin"
-      case Os.Linux   => "linux"
-      case Os.FreeBSD => "linux"
-      case Os.SunOS   => "sunos"
-      case Os.Aix     => "aix"
-      case _ => throw IllegalArgumentException(s"Unsupported OS: $os")
+  private[node] def distributionSupported: Boolean = os != Os.FreeBSD
 
-    // Gradle Node plugin's code claims that Java returns "arm" on all ARM variants.
+  private[node] def requirePathNode(version: Option[Version], pathNodePresent: Boolean): Unit =
+    if version.isDefined || !pathNodePresent then
+      throw IllegalArgumentException(freeBsdDownloadMessage)
+
+  private val freeBsdDownloadMessage: String =
+    "Node.js does not publish a FreeBSD distribution. Install Node.js so that node and npm are on PATH, and leave the Node version unset."
+
+  private def computeClassifier(): String =
     // prepare() supplies the architecture from ProviderFactory. This fallback is execution-only.
     val arch: String = preparedArch.getOrElse(
       if os.hasUname then Exec(Seq("uname", "-m")) else System.getProperty("os.arch")
     )
+    classifierFor(os, arch)
+
+  // Gradle Node plugin's code claims that Java returns "arm" on all ARM variants.
+  private[node] def classifierFor(os: Os, arch: String): String =
+    val osName: String = os match
+      case Os.Windows => "win"
+      case Os.Mac     => "darwin"
+      case Os.Linux   => "linux"
+      case Os.FreeBSD => throw IllegalArgumentException(freeBsdDownloadMessage)
+      case Os.SunOS   => "sunos"
+      case Os.Aix     => "aix"
+      case _ => throw IllegalArgumentException(s"Unsupported OS: $os")
 
     val osArch: String = arch.toLowerCase match
       case "x86_64"  => "x64"
@@ -127,10 +144,11 @@ object NodeInstaller extends Installer[Node]:
       case "s390x"   => "s390x"
       case "i686"    => "x86"
       case "nacl"    => "x86"
+      case "arm"     => "armv7l"
       case "armv6l"  => "armv6l"
       case "armv7l"  => "armv7l"
       case "armv8l"  => "arm64" // *not* "armv8l"!
-      case _ => throw IllegalArgumentException(s"Unsupported architecture: $name")
+      case _ => throw IllegalArgumentException(s"Unsupported architecture: $arch")
 
     s"$osName-$osArch"
 

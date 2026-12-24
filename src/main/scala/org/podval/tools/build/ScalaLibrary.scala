@@ -92,7 +92,7 @@ object ScalaLibrary:
       project,
       source = s"in configuration '${implementation.getName}'",
       isFromClasspath = false,
-      find = _.findInConfiguration(implementation)
+      find = _.findAllInConfiguration(implementation)
     )
 
   def fromAmbientClasspath(project: Project): ScalaLibrary = fromClasspath(
@@ -112,23 +112,34 @@ object ScalaLibrary:
     project,
     source = s"on $source: ${classPath.mkString(", ")}",
     isFromClasspath = true,
-    find = _.findInClasspath(classPath)
+    find = _.findAllInClasspath(classPath)
   )
 
   private def apply(
     project: Project,
     source: String,
     isFromClasspath: Boolean,
-    find: JavaDependency => Option[DependencyVersion]
+    find: JavaDependency => Seq[DependencyVersion]
   ): ScalaLibrary =
     def toScalaVersion(withVersion: DependencyVersion): ScalaVersion.Known =
       ScalaVersion(withVersion.version.nonCompound)
 
     // Note: version does not affect find(); for example find(Scala2_13)
     // finds any Scala 2 library, even if it is 2.12, not 2.13 - and even if it is 3.8.0 :)
+    // Two declared versions of the same library are ambiguous: Set iteration used to pick one.
+    def one(dependency: JavaDependency): Option[DependencyVersion] =
+      val found: Seq[DependencyVersion] = find(dependency)
+      val versions: Seq[String] = found.map(_.version.toString).distinct.sorted
+      versions match
+        case Seq() => None
+        case Seq(_) => found.headOption
+        case _ => throw IllegalArgumentException(
+          s"Multiple ${dependency.artifact} versions $source: ${versions.mkString(", ")}."
+        )
+
     (
-      find(ScalaBinaryVersion.Scala3WithScala3Library),
-      find(ScalaBinaryVersion.Scala2_13)
+      one(ScalaBinaryVersion.Scala3WithScala3Library),
+      one(ScalaBinaryVersion.Scala2_13)
     ) match
 
       case (None, None) =>

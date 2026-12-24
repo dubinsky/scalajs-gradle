@@ -1154,6 +1154,9 @@ Deleting `node_modules` makes the next `nodeSetup` install again.
 An unpinned module stays at the version the last install resolved until the stamp no longer matches.
 
 Node.js distributions are installed under `~/.gradle/nodejs`.
+FreeBSD has no `nodejs.org` distribution.
+Leave the Node version unset and put `node` and `npm` on `PATH`.
+A set version, or a missing `PATH` Node, fails instead of downloading a Linux build.
 
 `modules` are production dependencies.
 `nodeSetup` installs them with `npm install --save-prod --save-exact --include=dev`.
