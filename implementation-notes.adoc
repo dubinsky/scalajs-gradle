@@ -269,6 +269,7 @@ discovered that:
 - Gradle provides a mechanism that ensures that all the calls are made from the same thread:
   `Actor.createActor.getProxy`
 - when tests are forked, `MaxNParallelTestDefinitionProcessor` is used, which already does that, so I do not need to
+- when tests are not forked, `runOnCallerThread` keeps execution on the Gradle task thread, so I do not need to
 - when running on `Scala.js` everything is single-threaded anyway.
 
 === Test Ids
@@ -434,8 +435,9 @@ https://github.com/scala-js/scala-js/blob/main/sbt-plugin/src/main/scala/org/sca
 ,
 https://github.com/scala-native/scala-native/blob/main/sbt-scala-native/src/main/scala/scala/scalanative/sbtplugin/ScalaNativePluginInternal.scala[scala.scalanative.sbtplugin.ScalaNativePluginInternal]).
 `TestExecuter` makes sure that the tests are not forked, and `TestTask` overrides
-`org.gradle.api.tasks.testing.Test.getMaxParallelForks()` to return `1` on `Scala.js` and `Scala Native` to prevent
-`MaxNParallelTestDefinitionProcessor` from forking.
+`org.gradle.api.tasks.testing.Test.getMaxParallelForks()` to return `1` on `Scala.js` and `Scala Native`.
+Non-forking tests set `runOnCallerThread`, which bypasses `MaxNParallelTestDefinitionProcessor` so detection and
+execution stay on the Gradle task thread and share one per-thread test-adapter process.
 
 On JVM, exceptions are serialized in Gradle's `org.gradle.internal.serialize.ExceptionPlaceholder`, which contains lots
 of details; on Scala.js, `org.scalajs.testing.common.Serializer.ThrowableSerializer` turns them all into
