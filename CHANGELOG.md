@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [2.6.0] - 2026-12-24
+
 - This repository's `podvalPublish` sets `developerId`, `developerName`, `developerUrl`, and `developerTimezone`
   when the applied conventions plugin has those properties.
   Published `org.podval.conventions` `0.6.0` does not.
