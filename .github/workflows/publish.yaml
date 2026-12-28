@@ -17,7 +17,7 @@ jobs:
     if: github.ref == 'refs/heads/master'
     permissions:
       contents: read
-    uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@7b8f77fb36cd340c0a1f0996eb19fe9bd5b65375 # v0.10.2
+    uses: dubinsky/podval-gradle/.github/workflows/publish-library.yaml@313132bbda1908daeca3b1757191b8bbdeb70437 # v0.10.4
     with:
       tag: ${{ inputs.tag }}
       action: portal
