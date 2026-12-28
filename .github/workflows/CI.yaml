@@ -9,6 +9,6 @@ jobs:
     name: Build
     permissions:
       contents: read
-    uses: dubinsky/podval-gradle/.github/workflows/ci.yml@7b8f77fb36cd340c0a1f0996eb19fe9bd5b65375 # v0.10.2
+    uses: dubinsky/podval-gradle/.github/workflows/ci.yml@9f86da9d0aadf6ec23a34f7f33acc7f7c8952002 # v0.11.0
     with:
       gradle-arguments: "--no-daemon build"

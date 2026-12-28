@@ -5,3 +5,7 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    groups:
+      podval-gradle:
+        patterns:
+          - "dubinsky/podval-gradle/*"
