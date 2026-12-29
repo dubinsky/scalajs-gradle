@@ -38,7 +38,7 @@ Resolution-only configurations in `build.gradle` expose the other consumer defau
 
 `cross-compile-example` `./gradlew build` is verification that GitHub CI of this repository does not run.
 Do not run it before opening a draft pull request.
-Run it once the change needs to be ready for review, when that checkout is present.
+Run it right after opening the draft pull request (without waiting for CI or for the user to ask), when that checkout is present.
 The change is ready for review only after that build has passed.
 Run it from that checkout.
 That one build compiles and tests every Scala version in the settings map.
