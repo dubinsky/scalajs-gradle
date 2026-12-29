@@ -52,4 +52,13 @@ class PathLookupTest extends AnyFlatSpec, Matchers:
     real.setExecutable(true)
 
     val path: String = s"${first.getAbsolutePath}${File.pathSeparator}${second.getAbsolutePath}"
-    PathLookup.find("node", path).map(_.getAbsolutePath) shouldBe Some(real.getAbsolutePath)
+    PathLookup.find("node", path, windows = false).map(_.getAbsolutePath) shouldBe Some(real.getAbsolutePath)
+
+  it should "not require POSIX execute bits when windows is true" in:
+    val bin: File = JFiles.createTempDirectory("windows-node-exec").toFile
+    val node: File = File(bin, "node.exe")
+    Files.write(node, "node")
+    node.setExecutable(false)
+
+    PathLookup.find("node.exe", bin.getAbsolutePath, windows = true).map(_.getAbsolutePath) shouldBe
+      Some(node.getAbsolutePath)

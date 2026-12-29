@@ -4,7 +4,7 @@ import org.gradle.api.Project
 import org.gradle.api.file.{DirectoryProperty, RegularFileProperty}
 import org.gradle.api.provider.ProviderFactory
 import org.gradle.process.ExecSpec
-import org.podval.tools.build.{Dependency, Installer, Version}
+import org.podval.tools.build.{Installer, Version}
 import org.podval.tools.util.{Projects, Strings}
 import java.io.File
 import java.nio.file.{Files, Path, Paths}
@@ -43,13 +43,11 @@ object NodeInstaller extends Installer[Node]:
   }
 
   // An explicit version is installed even when node is on PATH.
-  // An unset version prefers the node and npm paths found here, and still resolves the default
-  // distribution so execution can unpack it when those paths are gone.
+  // An unset version uses PATH node when present without downloading a distribution.
   // FreeBSD has no nodejs.org distribution. PATH node is enough when the version is unset.
   def wireDistribution(
     project: Project,
     version: Option[Version],
-    archive: RegularFileProperty,
     installRoot: DirectoryProperty,
     systemNode: RegularFileProperty,
     systemNpm: RegularFileProperty
@@ -63,9 +61,8 @@ object NodeInstaller extends Installer[Node]:
     }
     if !distributionSupported then
       requirePathNode(version, pathNode.isDefined)
-    else
+    else if version.isDefined || pathNode.isEmpty then
       val effective: Version = version.getOrElse(versionDefault)
-      archive.set(resolveArchive(project, effective))
       installRoot.set(installationRoot(Projects.gradleUserHomeDir(project), effective))
 
   def rememberClassifier(value: String): Unit = synchronized {
@@ -77,9 +74,10 @@ object NodeInstaller extends Installer[Node]:
     nodeOnPath(path)
 
   private def nodeOnPath(path: String): Option[(File, File)] =
+    val windows: Boolean = isWindows
     for
-      node <- PathLookup.find(PathLookup.nodeCommand(isWindows), path)
-      npm <- PathLookup.find(PathLookup.npmCommand(isWindows), path)
+      node <- PathLookup.find(PathLookup.nodeCommand(windows), path, windows = windows)
+      npm <- PathLookup.find(PathLookup.npmCommand(windows), path, windows = windows)
     yield (node, npm)
 
   override def versionDefault: Version = Version("26.15.1")
@@ -90,11 +88,15 @@ object NodeInstaller extends Installer[Node]:
   override def extension: Option[String] = Some(if isWindows then "zip" else "tar.gz")
   override def cacheDirectory: String = "nodejs"
 
-  override def repository: Option[Dependency.Repository] = Some(Dependency.Repository(
-    url = "https://nodejs.org/dist",
-    artifactPattern = "v[revision]/[artifact](-v[revision]-[classifier]).[ext]",
-    ivy = "v[revision]/ivy.xml"
-  ))
+  override def downloadUrl(version: Version): String =
+    downloadUrl(version, classifier, extension.get)
+
+  private[node] def downloadUrl(
+    version: Version,
+    classifier: Option[String],
+    extension: String
+  ): String =
+    s"https://nodejs.org/dist/v$version/$artifact-v$version${Strings.prefix("-", classifier)}.$extension"
 
   // rememberedClassifier wins after a configuration-cache restore. computedClassifier is this JVM's fallback.
   // FreeBSD throws: nodejs.org does not publish that distribution.
