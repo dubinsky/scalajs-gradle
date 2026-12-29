@@ -37,8 +37,7 @@ The weekly dependency-updates hook reads the latest stable Node.js version from 
 Resolution-only configurations in `build.gradle` expose the other consumer defaults that this project does not compile.
 
 `cross-compile-example` `./gradlew build` is verification that GitHub CI of this repository does not run.
-Do not run it before opening a draft pull request.
-Run it right after opening the draft pull request (without waiting for CI or for the user to ask), when that checkout is present.
+Run it before opening a draft pull request (without waiting for the user to ask), when that checkout is present.
 The change is ready for review only after that build has passed.
 Run it from that checkout.
 That one build compiles and tests every Scala version in the settings map.
