@@ -1414,8 +1414,9 @@ For linking of the test code, plugin adds `linkTest` task of type
 link:src/main/scala/org/podval/tools/scalanative/ScalaNativeLinkTask.scala[org.podval.tools.scalanative.ScalaNativeLinkTask.Test]
 ; all tasks of this type automatically depend on the `testClasses` task.
 
-Link tasks expose a property `NativeDirectory` that points to a directory with the Scala Native Linker output, so that
-it can be copied where needed.
+Link tasks expose `outputFile` (the linked binary or library) and `nativeDirectory` (the clean output directory
+containing only the linked artifact, separate from clang intermediates in `workDirectory`), so the artifact can be
+copied where needed.
 
 Link tasks have a number of properties that can be used to configure linking.
 Configurable properties with their defaults are:

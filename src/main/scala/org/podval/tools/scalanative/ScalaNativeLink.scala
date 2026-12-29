@@ -2,12 +2,11 @@ package org.podval.tools.scalanative
 
 import org.podval.tools.build.Output
 import org.podval.tools.nonjvm.Link
-import org.podval.tools.util.Files
 import scala.scalanative.build.{Build, BuildTarget as BuildTargetN, Config, Discover, NativeConfig,
   SourceLevelDebuggingConfig, GC as GCN, LTO as LTON, Mode as ModeN, Sanitizer as SanitizerN}
 import scala.scalanative.util.Scope
 import java.io.File
-import java.nio.file.Path
+import java.nio.file.{Files as NioFiles, Path, StandardCopyOption}
 
 final class ScalaNativeLink(
   lto: LTO,
@@ -27,7 +26,7 @@ final class ScalaNativeLink(
   isTest: Boolean,
   classpath: Seq[Path],
   sourcesClasspath: Seq[Path],
-  binaryPathFile: File,
+  outputFile: File,
   output: Output
 ) extends ScalaNativeBuild(output) with Link[ScalaNativeBackend.type]:
   private val config: Config =
@@ -76,9 +75,10 @@ final class ScalaNativeLink(
         Build.buildCachedAwait(config
           .withLogger(backendLogger)
         )(using scope)
-    // File name only. A build-cache hit restores this file next to the binary in the
-    // local build directory; an absolute path would still name the machine that linked.
-    Files.write(binaryPathFile, artifactPath.getFileName.toString)
+    // Publish only the linked artifact to outputFile while keeping intermediates in baseDir.
+    val target: Path = outputFile.toPath
+    Option(target.getParent).foreach(NioFiles.createDirectories(_))
+    NioFiles.copy(artifactPath, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
 
 object ScalaNativeLink:
   private def toNative(lto: LTO): LTON = lto match

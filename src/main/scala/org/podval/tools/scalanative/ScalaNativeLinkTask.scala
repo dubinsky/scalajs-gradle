@@ -3,7 +3,7 @@ package org.podval.tools.scalanative
 import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.provider.{ListProperty, Property}
-import org.gradle.api.tasks.{CacheableTask, Input, InputFiles, Optional, OutputDirectory, OutputFile, PathSensitive, PathSensitivity}
+import org.gradle.api.tasks.{CacheableTask, Input, InputFiles, Internal, LocalState, Optional, OutputFile, PathSensitive, PathSensitivity}
 import org.podval.tools.nonjvm.{LinkTask, Named}
 import org.podval.tools.util.{Configurations, Tasks}
 import java.io.File
@@ -48,7 +48,12 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   // Used only to name the binary. ProviderFactory.systemProperty keeps it a configuration-cache input.
   @Input def getTargetOsName: Property[String]
 
-  @OutputDirectory final def getNativeDirectory: File = outputDirectory
+  // Clang intermediates (.ll, .o) live here so they stay out of the Gradle build cache
+  // and out of ScalaNativeRunTask's input fingerprinting.
+  @LocalState final def getWorkDirectory: File = outputFile("work")
+
+  // Clean output directory containing only the final linked artifact (no overlapping @OutputDirectory).
+  @Internal final def getNativeDirectory: File = outputFile("out")
 
   // Scala Native's artifact path, without loading the native toolchain.
   // getOutputFile is called while Gradle checks outputs, before the task action installs that toolchain.
@@ -77,13 +82,13 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
     sourceLevelDebugging = SourceLevelDebugging(getSourceLevelDebugging),
     compileOptions = getCompileOptions.get.asScala.toList,
     linkingOptions = getLinkingOptions.get.asScala.toList,
-    baseDir = getNativeDirectory.toPath,
+    baseDir = getWorkDirectory.toPath,
     projectName = getProjectName.get,
     mainClass = mainClass,
     isTest = isTest,
     classpath = runtimeClasspath.map(_.toPath),
     sourcesClasspath = getSourceDirectories.getFiles.asScala.toSeq.map(_.toPath),
-    binaryPathFile = File(outputDirectory, "binary-path.txt"),
+    outputFile = getOutputFile,
     output = output
   )
 

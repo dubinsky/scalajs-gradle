@@ -18,23 +18,33 @@ sealed trait ScalaLibrary:
     isPublishedForScala2: Boolean
   ): Option[ScalaVersion]
 
-  final def verify(project: Project): Unit =
-    val runtimeClasspath: Configuration = Configurations.runtimeClasspath(project)
+  final def verifyClasspath(source: String, classPath: Iterable[File]): Unit =
+    ScalaLibrary.verifyClasspath(
+      expectedScalaVersion = scalaVersion.toString,
+      expectedScala2BinaryVersion = scala2BinaryVersionPrefix.toString,
+      source = source,
+      classPath = classPath
+    )
+
+object ScalaLibrary:
+  def verifyClasspath(
+    expectedScalaVersion: String,
+    expectedScala2BinaryVersion: String,
+    source: String,
+    classPath: Iterable[File]
+  ): Unit =
     val other: ScalaLibrary = ScalaLibrary.fromClasspath(
-      project,
-      source = s"'${runtimeClasspath.getName}'",
-      classPath = runtimeClasspath.asScala
+      source = source,
+      classPath = classPath
     )
     // Scala 3.7 publishes against scala-library 2.13, and resolution may select a newer 2.13 patch
     // than the one recorded while resolving scala3-library. The Scala version and the Scala 2 binary
     // line are what dependency coordinates use.
     require(
-      (scalaVersion == other.scalaVersion) &&
-      (scala2BinaryVersionPrefix == other.scala2BinaryVersionPrefix),
-      s"Scala library changed from $this to $other"
+      (expectedScalaVersion == other.scalaVersion.toString) &&
+      (expectedScala2BinaryVersion == other.scala2BinaryVersionPrefix.toString),
+      s"Scala library changed from ($expectedScalaVersion, Scala 2 $expectedScala2BinaryVersion) to $other"
     )
-
-object ScalaLibrary:
   private sealed trait Scala3 extends ScalaLibrary:
     def scala2Version: ScalaVersion
 
@@ -89,14 +99,13 @@ object ScalaLibrary:
   def fromImplementationConfiguration(project: Project): ScalaLibrary =
     val implementation: Configuration = Configurations.implementation(project)
     ScalaLibrary(
-      project,
+      project = Some(project),
       source = s"in configuration '${implementation.getName}'",
       isFromClasspath = false,
       find = _.findAllInConfiguration(implementation)
     )
 
   def fromAmbientClasspath(project: Project): ScalaLibrary = fromClasspath(
-    project,
     source = "ambient classpath",
     classPath = Classpath
       .get
@@ -105,18 +114,17 @@ object ScalaLibrary:
   )
   
   private def fromClasspath(
-    project: Project,
     source: String,
     classPath: Iterable[File]
   ): ScalaLibrary = ScalaLibrary(
-    project,
+    project = None,
     source = s"on $source: ${classPath.mkString(", ")}",
     isFromClasspath = true,
     find = _.findAllInClasspath(classPath)
   )
 
   private def apply(
-    project: Project,
+    project: Option[Project],
     source: String,
     isFromClasspath: Boolean,
     find: JavaDependency => Seq[DependencyVersion]
@@ -167,21 +175,27 @@ object ScalaLibrary:
 
       case (Some(scala3), None) =>
         require(!isFromClasspath, s"No Scala 2 library $source.")
-        // When constructing Scala 3 ScalaLibrary `fromImplementationConfiguration`,
-        // we do not get Scala 2 library dependency - and we need it for dependencies with `isScalaVersionFull`;
-        // we can't resolve the `runtimeClasspath` configuration,
-        // because we need to add dependencies to various configurations,
-        // some of which feed into `runtimeClasspath`;
-        // so we transitively resolve the Scala 3 library dependency
-        // and build ScalaLibrary from the resulting classpath:
-        val classPath: Iterable[File] = scala3.resolve(
-          project,
-          transitive = true,
-          resolve = (configuration: Configuration) => configuration.asScala
-        )
-        project.getLogger.info("Resolved {}: {}", Array[AnyRef](scala3, classPath)*)
-        fromClasspath(
-          project,
-          source = s"'$scala3' resolved",
-          classPath = classPath
-        )
+        toScalaVersion(scala3) match
+          case known @ ScalaVersion.Known(ScalaBinaryVersion.Scala3WithScala3Library, _) =>
+            // Scala 3.8+ ships its own scala-library and fixes scala2Version to Unknown2_13,
+            // so no configuration-time resolution is needed.
+            Scala3WithScala3Library(known)
+          case _ =>
+            // When constructing Scala 3.0–3.7 ScalaLibrary `fromImplementationConfiguration`,
+            // we do not get Scala 2 library dependency - and we need it for dependencies with `isScalaVersionFull`;
+            // we can't resolve the `runtimeClasspath` configuration,
+            // because we need to add dependencies to various configurations,
+            // some of which feed into `runtimeClasspath`;
+            // so we transitively resolve the Scala 3 library dependency
+            // and build ScalaLibrary from the resulting classpath:
+            val resolvedProject: Project = project.get
+            val classPath: Iterable[File] = scala3.resolve(
+              resolvedProject,
+              transitive = true,
+              resolve = (configuration: Configuration) => configuration.asScala
+            )
+            resolvedProject.getLogger.info("Resolved {}: {}", Array[AnyRef](scala3, classPath)*)
+            fromClasspath(
+              source = s"'$scala3' resolved",
+              classPath = classPath
+            )

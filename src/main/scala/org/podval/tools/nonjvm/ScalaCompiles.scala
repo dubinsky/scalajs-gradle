@@ -5,8 +5,7 @@ import org.gradle.api.artifacts.Configuration
 import org.gradle.api.tasks.scala.ScalaCompile
 import org.podval.tools.util.{Configurations, Tasks}
 import org.slf4j.{Logger, LoggerFactory}
-import scala.jdk.CollectionConverters.{IterableHasAsScala, ListHasAsScala, SeqHasAsJava}
-import java.io.File
+import scala.jdk.CollectionConverters.{ListHasAsScala, SeqHasAsJava}
 
 object ScalaCompiles:
   private val logger: Logger = LoggerFactory.getLogger(getClass)
@@ -33,21 +32,16 @@ object ScalaCompiles:
     )
 
   def configure(project: Project, scalaCompileParameters: Seq[String]): Unit =
-    val mainScalaCompile: ScalaCompile = getTask(project, isTest = false)
-    ensureParameters(mainScalaCompile, scalaCompileParameters)
-    addScalaCompilerPlugins(mainScalaCompile, Configurations.scalaCompilerPluginsName)
-
-    val testScalaCompile: ScalaCompile = getTask(project, isTest = true)
-    ensureParameters(testScalaCompile, scalaCompileParameters)
-    addScalaCompilerPlugins(testScalaCompile, Configurations.scalaCompilerPluginsName)
-    addScalaCompilerPlugins(testScalaCompile, Configurations.testScalaCompilerPluginsName)
-
-  private def getTask(project: Project, isTest: Boolean): ScalaCompile =
-    val taskName: String = Configurations.sourceSet(project, isTest).getCompileTaskName("scala")
-    project
-     .getTasks
-     .withType(classOf[ScalaCompile])
-     .findByName(taskName)
+    val mainCompileTaskName: String = Configurations.sourceSet(project, isTest = false).getCompileTaskName("scala")
+    val testPlugins: Configuration = Configurations.configuration(project, Configurations.testScalaCompilerPluginsName)
+    Tasks.configureEach(
+      project,
+      classOf[ScalaCompile],
+      (scalaCompile: ScalaCompile) =>
+        ensureParameters(scalaCompile, scalaCompileParameters)
+        if scalaCompile.getName != mainCompileTaskName then
+          addScalaCompilerPlugins(scalaCompile, testPlugins)
+    )
 
   private def parametersOf(scalaCompile: ScalaCompile): List[String] =
     Option(scalaCompile.getScalaCompileOptions.getAdditionalParameters) // nullable
@@ -68,16 +62,10 @@ object ScalaCompiles:
       .getScalaCompileOptions
       .setAdditionalParameters(parametersNew.asJava)
 
-  private def addScalaCompilerPlugins(scalaCompile: ScalaCompile, configurationName: String): Unit =
-    val scalaCompilerPluginsConfiguration: Configuration = Configurations.configuration(scalaCompile.getProject, configurationName)
-
-    // There seems to be no need to add `"-Xplugin:" + plugin.getPath` parameters:
-    // just adding plugins to the list is sufficient.
-    // I am not sure that even this is needed for the pre-existing `scalaCompilerPlugins` configuration.
-    val scalaCompilerPlugins: Iterable[File] = scalaCompilerPluginsConfiguration.asScala
-    if scalaCompilerPlugins.nonEmpty then
-      logger.info(s"Adding ${scalaCompilerPluginsConfiguration.getName} to ${scalaCompile.getName}: $scalaCompilerPlugins.")
-      scalaCompile.setScalaCompilerPlugins(Option(scalaCompile.getScalaCompilerPlugins)
-        .map(_.plus(scalaCompilerPluginsConfiguration))
-        .getOrElse(scalaCompilerPluginsConfiguration)
-      )
+  private def addScalaCompilerPlugins(scalaCompile: ScalaCompile, configuration: Configuration): Unit =
+    // Gradle's ScalaBasePlugin already wires `scalaCompilerPlugins` onto ScalaCompile tasks.
+    // Compose extra compiler plugins lazily without resolving the configuration during evaluation.
+    scalaCompile.setScalaCompilerPlugins(Option(scalaCompile.getScalaCompilerPlugins)
+      .map(_.plus(configuration))
+      .getOrElse(configuration)
+    )
