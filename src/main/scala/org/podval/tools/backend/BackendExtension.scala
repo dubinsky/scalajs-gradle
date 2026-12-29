@@ -73,14 +73,21 @@ abstract class BackendExtension @Inject(
   private def testFramework(
     frameworkClass: Class[? <: TestFramework],
     version: Option[Version]
-  ): String = TestFramework
-    .find(_.getClass.getName.startsWith(frameworkClass.getName), frameworkClass.toString)
-    .withVersion(
-      backend = getBackend,
-      scalaLibrary = getScalaLibrary,
-      version = version
-    )
-    .dependencyNotation
+  ): String =
+    val expectedName: String = frameworkClass.getName
+    TestFramework
+      .find(
+        framework =>
+          val actualName: String = framework.getClass.getName
+          actualName == expectedName || actualName == s"$expectedName$$",
+        frameworkClass.toString
+      )
+      .withVersion(
+        backend = getBackend,
+        scalaLibrary = getScalaLibrary,
+        version = version
+      )
+      .dependencyNotation
 
   final def scalaDependency(group: String, artifact: String, version: String): String =
     scalaDependency(group, artifact, version, BackendExtension.idConfigure)

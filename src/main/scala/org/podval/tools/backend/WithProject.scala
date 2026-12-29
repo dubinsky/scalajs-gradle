@@ -9,13 +9,13 @@ import java.io.File
 abstract class WithProject(val project: Project):
   final def name: String = Projects.projectDirName(project)
 
-  final def is(candidate: Project): Boolean = Projects.projectDirName(candidate) == name
+  final def is(candidate: Project): Boolean = candidate eq project
 
   final def error(message: String): Nothing =
     throw GradleException(s"${pluginMessage(message)}")
   
   final def info(message: String): Unit =
-    project.getLogger.info(pluginMessage(message), null, null, null)
+    project.getLogger.info("{}", Array[AnyRef](pluginMessage(message))*)
   
   private def pluginMessage(message: String): String =
     s"Plugin 'org.podval.tools.scala' in $project: $message.\nDocumentation: https://github.com/dubinsky/scalajs-gradle"

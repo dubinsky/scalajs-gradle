@@ -141,9 +141,8 @@ object ScalaNativeLinkTask:
           envKey = None
         )
         task.getTargetOsName.set(providers.systemProperty("os.name").orElse(""))
+        task.getProjectName.set(projectName)
     )
-    Tasks.configureEach(project, classOf[Main], (task: Main) => task.getProjectName.set(projectName))
-    Tasks.configureEach(project, classOf[Test], (task: Test) => task.getProjectName.set(projectName))
     // The build script sets mainClass after the plugin's configureEach action, including from
     // afterEvaluate. Read it in the next NotifyAfterEvaluate batch. convention stores a plain
     // value, and a Gradle property still wins.

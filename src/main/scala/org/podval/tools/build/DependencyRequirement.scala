@@ -20,7 +20,7 @@ final class DependencyRequirement(
       )
       .dependencyNotation
     val what: String = s"dependency '$dependencyNotation' to configuration '${project.getName}.${configuration.getName}': ${dependency.name}."
-    project.getLogger.info(s"Adding $what", null, null, null)
+    project.getLogger.info("Adding {}", Array[AnyRef](what)*)
     Configurations.addDependency(project, configuration.getName, dependencyNotation)
     dependency.findInConfiguration(configuration).getOrElse(throw GradleException(s"Failed to add $what"))
 

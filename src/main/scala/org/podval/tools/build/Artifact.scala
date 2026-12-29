@@ -72,7 +72,7 @@ object Artifact:
     artifactSuffix: String
   ): Unit =
     if artifactSuffix.isEmpty then
-      project.getLogger.info("Artifact suffix is disabled.", null, null, null)
+      project.getLogger.info("Artifact suffix is disabled.", Array.empty[AnyRef]*)
     project.getPluginManager.withPlugin(
       "maven-publish",
       _ =>
@@ -106,8 +106,8 @@ object Artifact:
               .getByName(publicationName)
             if publication.getArtifactId == published then
               project.getLogger.info(
-                s"Publication '$publicationName' uses artifact suffix '$artifactSuffix'.",
-                null, null, null
+                "Publication '{}' uses artifact suffix '{}'.",
+                Array[AnyRef](publicationName, artifactSuffix)*
               )
 
         if artifactSuffix.nonEmpty then

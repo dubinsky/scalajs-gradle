@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Mixed-project lookup searches direct child projects (`getChildProjects`) and compares project identity, and
+  `includeBackendProjects()` skips directories already included under a custom project name.
+- `Version` and `ScalaVersion.Known` implement `hashCode` consistent with `equals`, `BackendExtension.testFramework`
+  matches framework class names exactly, `Files` uses UTF-8 with `Using.resource`, SLF4J log calls no longer pass
+  trailing `null` varargs, and dead code / trivial internal Gradle utility imports were removed.
 - `nodeSetup` no longer downloads a Node.js distribution during configuration when `node` and `npm` are already on
   `PATH` and `node.version` is unset; downloads now happen directly over HTTPS inside `nodeSetup` (compatible with
   `RepositoriesMode.FAIL_ON_PROJECT_REPOS` and `PREFER_SETTINGS`) with a file lock and staging directory to serialize

@@ -52,6 +52,8 @@ object Version:
       case that: Pre => this.toString == that.toString
       case _ => false
 
+    final override def hashCode: Int = toString.hashCode
+
   def apply(property: Property[String]): Option[Version] = Option(property.getOrNull).map(apply)
   
   def apply(string: String): Version = new Version(string.split("\\."))

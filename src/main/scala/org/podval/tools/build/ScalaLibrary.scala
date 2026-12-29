@@ -179,7 +179,7 @@ object ScalaLibrary:
           transitive = true,
           resolve = (configuration: Configuration) => configuration.asScala
         )
-        project.getLogger.info(s"Resolved $scala3: $classPath", null, null, null)
+        project.getLogger.info("Resolved {}: {}", Array[AnyRef](scala3, classPath)*)
         fromClasspath(
           project,
           source = s"'$scala3' resolved",

@@ -2,6 +2,7 @@ package org.podval.tools.backend
 
 import org.gradle.api.initialization.{ProjectDescriptor, Settings}
 import org.gradle.api.provider.Property
+import java.io.File
 import javax.inject.Inject
 import scala.jdk.CollectionConverters.SetHasAsScala
 
@@ -12,13 +13,19 @@ abstract class ScalaSettingsExtension @Inject(settings: Settings):
 
   // Include js, jvm, native, shared, and partial-share directories under projects
   // that are already included. Call this after those includes.
-  // A project the build included itself keeps the name it already has.
+  // A project the build included itself keeps the name it already has, even if renamed.
   // Gradle setName rewrites the path: :core:js becomes :core:core-js.
   def includeBackendProjects(): Unit =
     projects(settings.getRootProject).foreach: (descriptor: ProjectDescriptor) =>
+      val existingChildDirs: Set[File] = descriptor
+        .getChildren
+        .asScala
+        .map(_.getProjectDir.getCanonicalFile)
+        .toSet
       BackendLayout.projectDirectories(descriptor.getProjectDir).foreach: (directoryName: String) =>
+        val childDir: File = File(descriptor.getProjectDir, directoryName).getCanonicalFile
         val path: String = ScalaSettingsExtension.childPath(descriptor.getPath, directoryName)
-        if settings.findProject(path) == null then
+        if !existingChildDirs.contains(childDir) && settings.findProject(path) == null then
           settings.include(path)
           val included: ProjectDescriptor = settings.findProject(path)
           val uniqueName: String = ScalaSettingsExtension.projectName(path)
