@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Mixed-backend version-specific shared roots stay scoped to their own source set (`main` vs `test`), and IntelliJ
+  mode attaches child-version shared roots even when the parent Scala version has no version-specific root.
+- IntelliJ mode attaches shared test sources and resources to `testSourcesJar` and no longer attaches raw shared
+  resources directly to `jar` (or registers `doFirst` twice on archive tasks).
 - chore: dependency updates
 
 ## [2.6.0] - 2026-12-24
