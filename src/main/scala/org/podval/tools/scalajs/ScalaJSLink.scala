@@ -5,7 +5,7 @@ import org.podval.tools.nonjvm.Link
 import org.podval.tools.util.Files
 import org.scalajs.jsenv.Input
 import org.scalajs.linker.{PathIRContainer, PathOutputDirectory, StandardImpl}
-import org.scalajs.linker.interface.{IRContainer, IRFile, LinkingException, Report, Semantics, StandardConfig,
+import org.scalajs.linker.interface.{IRContainer, IRFile, IRFileCache, LinkingException, Report, Semantics, StandardConfig,
   ESVersion as ESVersionSJS, ModuleInitializer as ModuleInitializerSJS, ModuleKind as ModuleKindSJS, ModuleSplitStyle as ModuleSplitStyleSJS}
 import org.scalajs.testing.adapter.TestAdapterInitializer
 import scala.concurrent.Await
@@ -23,6 +23,8 @@ final class ScalaJSLink(
   moduleInitializers: Option[Seq[ModuleInitializer]],
   isTest: Boolean,
   prettyPrint: Boolean,
+  irCacheService: Option[ScalaJSIRCacheService] = None,
+  cacheKey: String = "default",
   output: Output
 ) extends ScalaJSBuild(output) with Link[ScalaJSBackend.type]:
   def useWebAssembly: Boolean = settings.useWebAssembly
@@ -104,10 +106,20 @@ final class ScalaJSLink(
     jsDirectory.mkdirs()
 
     try
+      val irCache: IRFileCache.Cache = irCacheService match
+        case Some(service) =>
+          service.cacheFor[IRFileCache.Cache](
+            key = cacheKey,
+            createIrFileCache = () => StandardImpl.irFileCache(),
+            newCache = (raw: AnyRef) => raw.asInstanceOf[IRFileCache].newCache,
+            freeCache = _.free()
+          )
+        case None =>
+          StandardImpl.irFileCache().newCache
       val report: Report = Await.result(atMost = Duration.Inf, awaitable = PathIRContainer
         .fromClasspath(runtimeClasspath.map(_.toPath))
         .map(_._1)
-        .flatMap((irContainers: Seq[IRContainer]) => StandardImpl.irFileCache().newCache.cached(irContainers))
+        .flatMap((irContainers: Seq[IRContainer]) => irCache.cached(irContainers))
         .flatMap((irFiles: Seq[IRFile]) => StandardImpl.linker(linkerConfig).link(
           irFiles = irFiles,
           moduleInitializers = moduleInitializersSJS,

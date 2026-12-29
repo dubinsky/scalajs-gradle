@@ -1,6 +1,7 @@
 package org.podval.tools.scalajs
 
 import org.gradle.api.{NamedDomainObjectContainer, Project}
+import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.{ListProperty, Property}
 import org.gradle.api.tasks.{CacheableTask, Input, Internal, Nested, OutputDirectory, OutputFile}
 import org.podval.tools.nonjvm.{LinkTask, Named}
@@ -50,7 +51,13 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
   @Input final def getHasInvalidJsEnv: Boolean =
     hasDomConsumer && ModuleKind(getModuleKind) != ModuleKind.NoModule
 
-  @OutputDirectory final def getJSDirectory: File = outputFile("js")
+  @Internal def getIrCacheService: Property[ScalaJSIRCacheService]
+
+  // Declarative Provider[Directory] output for downstream Copy/Sync tasks.
+  @OutputDirectory def getJsDirectory: DirectoryProperty
+
+  // Legacy File accessor kept for backwards compatibility (e.g., `link.JSDirectory`).
+  @Internal final def getJSDirectory: File = getJsDirectory.get.getAsFile
   @OutputFile final def getReportTextFile: File = outputFile("linking-report.txt")
   @OutputFile final def getReportBinFile : File = outputFile("linking-report.bin")
 
@@ -77,6 +84,8 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
     isTest = isTest,
     prettyPrint = PrettyPrint(getPrettyPrint),
     runtimeClasspath = runtimeClasspath,
+    irCacheService = Option(getIrCacheService.getOrNull),
+    cacheKey = getPath,
     output = output
   )
 
@@ -98,11 +107,15 @@ object ScalaJSLinkTask:
 
   def configureTasks(project: Project): Unit =
     val providers = project.getProviders
+    val irCacheService = ScalaJSIRCacheService.register(project)
     Tasks.configureEach(
       project,
       classOf[ScalaJSLinkTask],
       (task: ScalaJSLinkTask) =>
         task.getConsumerJsEnvs.convention(consumerJsEnvs(project, task.getName))
+        task.getJsDirectory.convention(project.getLayout.getBuildDirectory.dir(s"tmp/${task.getName}/js"))
+        task.getIrCacheService.set(irCacheService)
+        task.usesService(irCacheService)
         ModuleKind.convention(task.getModuleKind, providers)
         ModuleSplitStyle.convention(task.getModuleSplitStyle, providers)
         Optimization.convention(task.getOptimization, providers)

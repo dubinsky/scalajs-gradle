@@ -2,6 +2,7 @@ package org.podval.tools.scalajs
 
 import org.gradle.api.Project
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
+import org.podval.tools.backend.BackendExtension
 import org.podval.tools.build.{DependencyRequirement, ScalaBinaryVersion, ScalaDependency, ScalaLibrary, Version}
 import org.podval.tools.node.NodeExtension
 import org.podval.tools.nonjvm.NonJvmBackend
@@ -57,9 +58,8 @@ object ScalaJSBackend extends NonJvmBackend(
     versionDefault = Version("2.8.1")
   )
 
-  override protected def withDefaultVersion: Array[ScalaDependency] = Array(
-    dom
-  )
+  override protected def withDefaultVersion(project: Project): Array[ScalaDependency] =
+    if BackendExtension.get(project).getIncludeDom.get then Array(dom) else Array.empty
   
   override protected def junit4: JUnit4ScalaJS.type = JUnit4ScalaJS
 

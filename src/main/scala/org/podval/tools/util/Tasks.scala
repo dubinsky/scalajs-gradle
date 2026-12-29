@@ -1,12 +1,13 @@
 package org.podval.tools.util
 
-import org.gradle.api.plugins.JavaBasePlugin
+import org.gradle.api.plugins.{ApplicationPlugin, JavaBasePlugin}
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.api.{Action, Project, Task}
 
 object Tasks:
   def verificationGroup: String = JavaBasePlugin.VERIFICATION_GROUP // LifecycleBasePlugin.VERIFICATION_GROUP
+  def applicationGroup: String = ApplicationPlugin.APPLICATION_GROUP
   def buildGroup: String = "build"
   def otherGroup: String = "other"
 

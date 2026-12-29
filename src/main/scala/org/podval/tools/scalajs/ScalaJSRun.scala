@@ -20,6 +20,8 @@ final class ScalaJSRun(
   reportBinFile: File,
   moduleKind: ModuleKind,
   useWebAssembly: Boolean,
+  environment: Map[String, String] = Map.empty,
+  nodeArgs: List[String] = List.empty,
   output: Output
 ) extends ScalaJSBuild(output) with Run[ScalaJSBackend.type]:
   override def run(runner: Runner): Unit =
@@ -71,14 +73,14 @@ final class ScalaJSRun(
 
   private def nodeLaunch: (String, Map[String, String], List[String]) =
     val executable: String = nodeProject.node.node.getAbsolutePath
-    val env: Map[String, String] = nodeProject.nodeEnv.toMap
+    val env: Map[String, String] = nodeProject.nodeEnv.toMap ++ environment
     // see https://www.scala-js.org/doc/project/webassembly.html
-    val args: List[String] = if !useWebAssembly then List.empty else List(
+    val wasmArgs: List[String] = if !useWebAssembly then List.empty else List(
       "--experimental-wasm-exnref",           // always required
       "--experimental-wasm-jspi",             // for JSPI, used by async/await
       "--experimental-wasm-imported-strings", // for JS string builtins
     )
-    (executable, env, args)
+    (executable, env, wasmArgs ++ nodeArgs)
 
   private def jsEnv: JSEnv =
     val (executable, env, args) = nodeLaunch
