@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Avoid eager configuration-time resolution of `pluginClasspath`, `runtimeClasspath`, `scalaCompilerPlugins`, and
+  Scala 3.8+ `scala3-library`; configure all `ScalaCompile` tasks lazily via `configureEach`; separate Scala Native
+  clang intermediates into `@LocalState` `workDirectory` so `outputFile` / `nativeDirectory` contain only the final
+  linked artifact; wire `ScalaJSRunTask` / `ScalaNativeRunTask` link outputs lazily without clobbering shared
+  `ScalaJSLinkTask` `jsEnv` checks or invalidating `NoModule` link caches.
 - Mixed-project lookup searches direct child projects (`getChildProjects`) and compares project identity, and
   `includeBackendProjects()` skips directories already included under a custom project name.
 - `Version` and `ScalaVersion.Known` implement `hashCode` consistent with `equals`, `BackendExtension.testFramework`

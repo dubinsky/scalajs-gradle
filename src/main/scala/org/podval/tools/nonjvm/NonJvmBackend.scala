@@ -4,8 +4,7 @@ import org.gradle.api.{Action, Project, Task}
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.gradle.api.tasks.TaskProvider
 import org.podval.tools.build.{Backend, DependencyRequirement, PluginClasspath, ScalaDependency, ScalaLibrary, Version}
-import org.podval.tools.util.{Classpath, Configurations, Tasks}
-import scala.jdk.CollectionConverters.IterableHasAsScala
+import org.podval.tools.util.{Configurations, Tasks}
 
 object NonJvmBackend:
   // The link task type parameter is not known statically at the registration site.
@@ -119,14 +118,17 @@ abstract class NonJvmBackend(
     ScalaCompiles.configure(project, scalaCompileParameters(projectScalaLibrary))
 
     val pluginClasspath = Configurations.configuration(project, pluginDependenciesConfigurationName)
-    // Same build: configuration code may load the linker before any task runs.
-    Classpath.addTo(pluginClasspath.asScala)
-    // Cache reuse skips configuration, so the task action installs these jars again.
+    // Link, run, and test task actions install these jars lazily when they execute.
     Tasks.configureEach(project, classOf[PluginClasspath], (task: PluginClasspath) =>
       task.getPluginClasspath.from(pluginClasspath)
     )
+    val expectedScalaVersion: String = projectScalaLibrary.scalaVersion.toString
+    val expectedScala2BinaryVersion: String = projectScalaLibrary.scala2BinaryVersionPrefix.toString
+    Tasks.configureEach(project, classOf[LinkTask[?]], (task: LinkTask[?]) =>
+      task.getExpectedScalaVersion.set(expectedScalaVersion)
+      task.getExpectedScala2BinaryVersion.set(expectedScala2BinaryVersion)
+    )
     configureResolution(project, projectScalaLibrary)
-    projectScalaLibrary.verify(project)
 
   protected def configureResolution(
     project: Project,

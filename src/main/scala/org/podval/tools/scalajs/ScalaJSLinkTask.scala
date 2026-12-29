@@ -2,10 +2,11 @@ package org.podval.tools.scalajs
 
 import org.gradle.api.{NamedDomainObjectContainer, Project}
 import org.gradle.api.provider.{ListProperty, Property}
-import org.gradle.api.tasks.{CacheableTask, Input, Nested, OutputDirectory, OutputFile}
+import org.gradle.api.tasks.{CacheableTask, Input, Internal, Nested, OutputDirectory, OutputFile}
 import org.podval.tools.nonjvm.{LinkTask, Named}
 import org.podval.tools.util.Tasks
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import scala.jdk.CollectionConverters.{ListHasAsScala, SeqHasAsJava, SetHasAsScala}
 
 trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
@@ -38,8 +39,16 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
 
   @Input def getEsVersion: Property[String]
 
-  // Copied from the paired run or test task. jsEnv stays a run/test setting.
-  @Input def getJsEnv: Property[String]
+  // Attached run/test tasks register their jsEnv providers here without overwriting each other.
+  // Only an incompatible combination (Node.js+DOM with moduleKind != NoModule) affects the cache key,
+  // so toggling between Node.js and Node.js+DOM with NoModule reuses cached link output.
+  @Internal def getConsumerJsEnvs: ListProperty[String]
+
+  private def hasDomConsumer: Boolean =
+    getConsumerJsEnvs.get.asScala.exists(_ == JSEnvKind.JSDOMNodeJS.name)
+
+  @Input final def getHasInvalidJsEnv: Boolean =
+    hasDomConsumer && ModuleKind(getModuleKind) != ModuleKind.NoModule
 
   @OutputDirectory final def getJSDirectory: File = outputFile("js")
   @OutputFile final def getReportTextFile: File = outputFile("linking-report.txt")
@@ -62,7 +71,7 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
       checkIR = CheckIR(getCheckIR),
       jsHeader = getJsHeader.get,
       productionMode = ProductionMode(getProductionMode),
-      jsEnv = JSEnvKind(getJsEnv)
+      jsEnv = if hasDomConsumer then JSEnvKind.JSDOMNodeJS else JSEnvKind.NodeJS
     ),
     moduleInitializers = moduleInitializers,
     isTest = isTest,
@@ -72,12 +81,28 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
   )
 
 object ScalaJSLinkTask:
+  private val consumerJsEnvsKey: String = "org.podval.tools.scalajs.consumerJsEnvs"
+
+  // Shared per-project map of link task name -> consumer jsEnv ListProperty, so run/test tasks
+  // can register their jsEnv lazily without calling TaskProvider.configure inside another task's configure action.
+  private[scalajs] def consumerJsEnvs(project: Project, linkTaskName: String): ListProperty[String] =
+    val extra = project.getExtensions.getExtraProperties
+    val map: ConcurrentHashMap[String, ListProperty[String]] =
+      if extra.has(consumerJsEnvsKey) then
+        extra.get(consumerJsEnvsKey).asInstanceOf[ConcurrentHashMap[String, ListProperty[String]]]
+      else
+        val created = new ConcurrentHashMap[String, ListProperty[String]]
+        extra.set(consumerJsEnvsKey, created)
+        created
+    map.computeIfAbsent(linkTaskName, _ => project.getObjects.listProperty(classOf[String]))
+
   def configureTasks(project: Project): Unit =
     val providers = project.getProviders
     Tasks.configureEach(
       project,
       classOf[ScalaJSLinkTask],
       (task: ScalaJSLinkTask) =>
+        task.getConsumerJsEnvs.convention(consumerJsEnvs(project, task.getName))
         ModuleKind.convention(task.getModuleKind, providers)
         ModuleSplitStyle.convention(task.getModuleSplitStyle, providers)
         Optimization.convention(task.getOptimization, providers)
@@ -87,7 +112,6 @@ object ScalaJSLinkTask:
         PrettyPrint.convention(task.getPrettyPrint, providers)
         SourceMap.convention(task.getSourceMap, providers)
         JsHeader.convention(task.getJsHeader, providers)
-        JSEnvKind.convention(task.getJsEnv)
         Named.listConvention(
           task.getSmallModulesFor,
           providers,

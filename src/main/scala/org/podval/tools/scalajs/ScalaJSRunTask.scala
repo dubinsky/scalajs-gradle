@@ -27,14 +27,13 @@ trait ScalaJSRunTask[L <: ScalaJSLinkTask : ClassTag] extends RunTask[ScalaJSBac
   def getLinkedReportBin: RegularFileProperty
 
   final override def acceptLinkTask(provider: TaskProvider[L]): Unit =
-    val link: L = provider.get
-    getLinkedModuleKind.set(link.getModuleKind)
-    getLinkedUseWebAssembly.set(link.getUseWebAssembly)
-    getLinkedJsDirectory.set(link.getJSDirectory)
-    getLinkedReportBin.set(link.getReportBinFile)
-    // The link task reads the consumer jsEnv so Node.js+DOM with a module kind other than
-    // NoModule fails at link time. A later change to this run task still fails at run.
-    link.getJsEnv.set(getJsEnv)
+    getLinkedModuleKind.set(provider.flatMap((link: L) => link.getModuleKind))
+    getLinkedUseWebAssembly.set(provider.flatMap((link: L) => link.getUseWebAssembly))
+    getLinkedJsDirectory.fileProvider(provider.map((link: L) => link.getJSDirectory))
+    getLinkedReportBin.fileProvider(provider.map((link: L) => link.getReportBinFile))
+    // Register this consumer's jsEnv lazily on the link task without overwriting other consumers,
+    // so Node.js+DOM with a module kind other than NoModule fails at link time.
+    ScalaJSLinkTask.consumerJsEnvs(getProject, provider.getName).add(getJsEnv)
 
   final override protected def run: ScalaJSRun = ScalaJSRun(
     jsEnvKind = JSEnvKind(getJsEnv),

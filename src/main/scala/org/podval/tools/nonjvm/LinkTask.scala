@@ -2,8 +2,9 @@ package org.podval.tools.nonjvm
 
 import org.gradle.api.{DefaultTask, Project}
 import org.gradle.api.file.{ConfigurableFileCollection, DirectoryProperty}
-import org.gradle.api.tasks.{CacheableTask, Classpath, InputFiles, Internal, SourceSet, TaskAction}
-import org.podval.tools.build.{Backend, OutputTask, PluginClasspath}
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.{CacheableTask, Classpath, Input, InputFiles, Internal, SourceSet, TaskAction}
+import org.podval.tools.build.{Backend, OutputTask, PluginClasspath, ScalaLibrary}
 import org.podval.tools.util.{Configurations, Files, Tasks}
 import scala.jdk.CollectionConverters.SetHasAsScala
 import java.io.File
@@ -18,8 +19,17 @@ abstract class LinkTask[B <: NonJvmBackend] extends DefaultTask
 
   @InputFiles @Classpath def getRuntimeClasspath: ConfigurableFileCollection
   final def runtimeClasspath: Seq[File] = getRuntimeClasspath.getFiles.asScala.toSeq
- 
+
+  @Input def getExpectedScalaVersion: Property[String]
+  @Input def getExpectedScala2BinaryVersion: Property[String]
+
   @TaskAction final def execute(): Unit =
+    ScalaLibrary.verifyClasspath(
+      expectedScalaVersion = getExpectedScalaVersion.get,
+      expectedScala2BinaryVersion = getExpectedScala2BinaryVersion.get,
+      source = s"task '${getName}' runtimeClasspath",
+      classPath = runtimeClasspath
+    )
     addPluginClasspath()
     link.link()
   def link: Link[B]
