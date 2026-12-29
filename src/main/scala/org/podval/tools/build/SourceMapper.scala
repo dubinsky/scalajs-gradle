@@ -1,6 +1,6 @@
 package org.podval.tools.build
 
-import org.gradle.api.internal.tasks.testing.{AssertionFailureDetails, DefaultTestFailure}
+import org.gradle.api.internal.tasks.testing.{AssertionFailureDetails, DefaultTestFailure, DefaultTestFailureDetails}
 import org.gradle.api.tasks.testing.{TestExecutionException, TestFailure, TestFailureDetails}
 import org.gradle.internal.serialize.PlaceholderExceptionSupport
 import org.podval.tools.util.Strings
@@ -41,18 +41,30 @@ abstract class SourceMapper:
     val throwableMapped: Throwable = TestExecutionException(s"$message$location", throwable.getCause)
     throwableMapped.setStackTrace(mappings.map(_._2))
 
+    val className: String = throwable match
+      case e: PlaceholderExceptionSupport => e.getExceptionClassName
+      case _ => throwable.getClass.getName
+    val stacktrace: String = SourceMapper.stacktraceOf(throwableMapped)
+    val mappedDetails: TestFailureDetails =
+      if details.isAssertionFailure then
+        AssertionFailureDetails(
+          message,
+          className,
+          stacktrace,
+          details.getExpected,
+          details.getActual
+        )
+      else
+        DefaultTestFailureDetails(
+          message,
+          className,
+          stacktrace
+        )
+
     // Based on `DefaultTestFailure`.
     DefaultTestFailure(
       throwableMapped,
-      AssertionFailureDetails(
-        message,
-        throwable match
-          case e: PlaceholderExceptionSupport => e.getExceptionClassName
-          case _ => throwable.getClass.getName,
-        SourceMapper.stacktraceOf(throwableMapped),
-        details.getExpected,
-        details.getActual
-      ),
+      mappedDetails,
       testFailure.getCauses
     )
 

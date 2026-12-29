@@ -23,9 +23,9 @@ class FixRootTestSuiteOutputTestResultProcessor(
 
   override def output(testId: AnyRef, event: TestOutputEvent): Unit =
     given CanEqual[CompositeId, CompositeId] = CanEqual.derived
-    val testIdEffective: AnyRef =
-      if testId.asInstanceOf[CompositeId] != RunTestDefinitionProcessor.rootTestSuiteIdPlaceholder
-      then testId
-      else rootId.get
+    val testIdEffective: AnyRef = testId match
+      case id: CompositeId if id == RunTestDefinitionProcessor.rootTestSuiteIdPlaceholder =>
+        rootId.getOrElse(testId)
+      case _ => testId
     delegate.output(testIdEffective, event)
 

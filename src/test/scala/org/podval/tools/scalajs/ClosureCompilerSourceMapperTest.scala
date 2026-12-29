@@ -1,5 +1,6 @@
 package org.podval.tools.scalajs
 
+import org.gradle.api.tasks.testing.TestFailure
 import org.podval.tools.util.Files
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -79,6 +80,23 @@ class ClosureCompilerSourceMapperTest extends AnyFlatSpec, Matchers:
       "//# sourceMappingURL=https://example.com/x.map"
     ): entry =>
       ClosureCompilerSourceMapper.sourceMapFile(entry) shouldBe None
+
+  "sourceMap" should "handle a missing map file and preserve assertion vs non-assertion failure details" in:
+    val directory: File = JFiles.createTempDirectory("closure-compiler-source-mapper").toFile
+    try
+      val mapper = ClosureCompilerSourceMapper(new File(directory, "missing.js.map"))
+
+      val nonAssertion: TestFailure =
+        mapper.sourceMap(TestFailure.fromTestFrameworkFailure(new RuntimeException("boom")))
+      nonAssertion.getDetails.isAssertionFailure shouldBe false
+      nonAssertion.getDetails.getMessage shouldBe "boom"
+
+      val assertion: TestFailure =
+        mapper.sourceMap(TestFailure.fromTestAssertionFailure(new AssertionError("diff"), "expected", "actual"))
+      assertion.getDetails.isAssertionFailure shouldBe true
+      assertion.getDetails.getExpected shouldBe "expected"
+      assertion.getDetails.getActual shouldBe "actual"
+    finally deleteDirectory(directory)
 
   private def withEntry(lines: String*)(body: File => Unit): Unit =
     val directory: File = JFiles.createTempDirectory("closure-compiler-source-mapper").toFile
