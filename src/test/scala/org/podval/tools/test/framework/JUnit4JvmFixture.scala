@@ -22,8 +22,7 @@ object JUnit4JvmFixture extends Fixture(
        |
        |// On Scala 2.12, without type annotations on allOf/anyOf, Scala compiler crashes with
        |//   trying to do lub/glb of typevar ?T
-       |  
-       |@Test
+       |
        |final class JUnit4JvmTest {
        |  @Test def successNotIncluded(): Unit = assertFalse("should be false", false)
        |  @Test def assumeFalse(): Unit = assumeTrue(false)

@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- JVM test detection inspects method-level annotations, so standard JUnit 4 test classes with `@Test` only on methods
+  (including inherited `@Test` methods and `@RunWith` classes with `@Test` methods) are discovered without placing
+  `@Test` on the class.
 - Mixed-backend version-specific shared roots stay scoped to their own source set (`main` vs `test`), and IntelliJ
   mode attaches child-version shared roots even when the parent Scala version has no version-specific root.
 - IntelliJ mode attaches shared test sources and resources to `testSourcesJar` and no longer attaches raw shared
