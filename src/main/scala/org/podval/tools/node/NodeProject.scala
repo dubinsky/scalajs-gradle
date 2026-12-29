@@ -98,8 +98,8 @@ final class NodeProject(
 
   def node(arguments: List[String], log: Boolean): Unit = run(
     command = node.node,
-    environment = nodeEnv,
-    cwd = None,
+    environment = Seq(nodePathEnvironmentVariable, pathEnvironmentVariable),
+    cwd = Some(root),
     arguments,
     log
   )

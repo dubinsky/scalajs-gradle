@@ -28,9 +28,12 @@ abstract class NodeTask extends DefaultTask with NodeProjectTask:
     argumentsText = arguments
     getArguments.set(arguments)
 
-  final protected def argumentsList: List[String] = getArguments.get.split(" ").toList
+  final protected def argumentsList: List[String] =
+    NodeTask.splitArguments(getArguments.get)
 
 object NodeTask:
+  private[node] def splitArguments(arguments: String): List[String] =
+    arguments.split(" ").toList.filter(_.nonEmpty)
   @DisableCachingByDefault(because = "Runs a node command.")
   abstract class NodeRunTask extends NodeTask:
     @TaskAction final def execute(): Unit = nodeProject.node(argumentsList, log = true)

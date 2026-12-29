@@ -81,7 +81,6 @@ abstract class NodeExtension @Inject(project: Project):
         NodeInstaller.wireDistribution(
           project,
           Version(setupTask.getVersion),
-          setupTask.getDistributionArchive,
           setupTask.getInstallRoot,
           setupTask.getSystemNode,
           setupTask.getSystemNpm
@@ -89,7 +88,7 @@ abstract class NodeExtension @Inject(project: Project):
       )
     // Copy argument text into a field the configuration cache restores. The Property is rebuilt from it.
     tasks
-      .filter(task => task.getName == "node" || task.getName == "npm")
+      .filter(_.isInstanceOf[NodeTask])
       .foreach(task =>
         val nodeTask: NodeTask = task.asInstanceOf[NodeTask]
         nodeTask.rememberArguments(nodeTask.getArguments.get)

@@ -26,7 +26,7 @@ object Os:
     override def libraryExtension: String = "dll"
 
   case object Aix extends Os:
-    override def is(name: String): Boolean = name.startsWith("Aix")
+    override def is(name: String): Boolean = name.startsWith("AIX") || name.startsWith("Aix")
 
   case object FreeBSD extends Os:
     override def is(name: String): Boolean = name.startsWith("Free")

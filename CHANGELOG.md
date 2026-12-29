@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `nodeSetup` no longer downloads a Node.js distribution during configuration when `node` and `npm` are already on
+  `PATH` and `node.version` is unset; downloads now happen directly over HTTPS inside `nodeSetup` (compatible with
+  `RepositoriesMode.FAIL_ON_PROJECT_REPOS` and `PREFER_SETTINGS`) with a file lock and staging directory to serialize
+  parallel unpacks.
+- Custom `NodeTask` subclasses preserve `arguments.set(...)` across configuration-cache reuse, empty `arguments` no
+  longer passes `""` to `node`/`npm`, `NodeProject.node` runs in the project root with `node.bin` on `PATH`, `Os.Aix`
+  matches `"AIX"`, and `PathLookup.find` accepts `windows` explicitly.
 - `TestFilterPattern` preserves capitalized Scala test names and test names containing `.` after the class segment
   instead of running the entire suite or matching zero classes.
 - Failed tests now emit `completed(FAILURE)` immediately after `failure`, nested test suites are explicitly completed

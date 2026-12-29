@@ -1,9 +1,24 @@
 package org.podval.tools.node
 
+import org.podval.tools.build.Version
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class NodeClassifierTest extends AnyFlatSpec, Matchers:
+  "downloadUrl" should "format nodejs.org tar.gz and zip URLs" in:
+    NodeInstaller.downloadUrl(Version("26.15.1"), Some("linux-x64"), "tar.gz") shouldBe
+      "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-x64.tar.gz"
+    NodeInstaller.downloadUrl(Version("26.15.1"), Some("win-x64"), "zip") shouldBe
+      "https://nodejs.org/dist/v26.15.1/node-v26.15.1-win-x64.zip"
+
+  "Os.from" should "recognize AIX" in:
+    Os.from("AIX", "IBM Corporation") shouldBe Os.Aix
+
+  "NodeTask.splitArguments" should "drop empty tokens instead of passing an empty argument" in:
+    NodeTask.splitArguments("") shouldBe Nil
+    NodeTask.splitArguments("   ") shouldBe Nil
+    NodeTask.splitArguments("exec  vite build") shouldBe List("exec", "vite", "build")
+
   "classifierFor" should "map Linux amd64 to linux-x64" in:
     NodeInstaller.classifierFor(Os.Linux, "amd64") shouldBe "linux-x64"
 
