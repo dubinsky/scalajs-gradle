@@ -1,6 +1,6 @@
 package org.podval.tools.test.detect
 
-import org.objectweb.asm.{AnnotationVisitor, ClassReader, ClassVisitor, Opcodes, Type}
+import org.objectweb.asm.{AnnotationVisitor, ClassReader, ClassVisitor, MethodVisitor, Opcodes, Type}
 import scala.util.Using
 import java.io.{BufferedInputStream, File, FileInputStream}
 
@@ -44,6 +44,7 @@ final class TestClassVisitor private(
   def getSuperTypes: Set[String] = superTypes
 
   private var detectors: ClassFileDetectors = ClassFileDetectors.empty
+  private var methodDetectors: ClassFileDetectors = ClassFileDetectors.empty
 
   def addDetector(detector: FingerprintDetector): Unit =
     detectors = detectors.add(detector)
@@ -87,6 +88,26 @@ final class TestClassVisitor private(
     detect(testFrameworkDetector.annotatedDetectors, TestClassVisitor.annotationNameFromInternal(desc))
       .foreach(addDetector)
     null
+
+  // Keep method-level annotations one tier below class-level annotations so a class with both
+  // @RunWith and @Test methods selects RunWithFingerprint instead of colliding at the same depth.
+  private lazy val methodVisitor: MethodVisitor = new MethodVisitor(Opcodes.ASM9):
+    override def visitAnnotation(desc: String, visible: Boolean): AnnotationVisitor =
+      detect(testFrameworkDetector.annotatedDetectors, TestClassVisitor.annotationNameFromInternal(desc))
+        .foreach((detector: FingerprintDetector) => methodDetectors = methodDetectors.add(detector))
+      null
+
+  override def visitMethod(
+    access: Int,
+    name: String,
+    descriptor: String,
+    signature: String,
+    exceptions: Array[String]
+  ): MethodVisitor =
+    if testFrameworkDetector.annotatedDetectors.isEmpty then null else methodVisitor
+
+  override def visitEnd(): Unit =
+    appendDetectors(methodDetectors)
   
   private def detect(detectors: Seq[FingerprintDetector], name: String): FingerprintDetector.Many =
     detectors.toSet.filter(_.name == name)

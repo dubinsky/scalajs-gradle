@@ -11,7 +11,6 @@ object JUnit4ScalaNativeFixture extends Fixture(
        |  assertSame, assertTrue}
        |import org.junit.Test
        |
-       |@Test
        |final class JUnit4ScalaNativeTest {
        |  @Test def testAssertArrayEquals(): Unit = {
        |    val expected: Array[Byte] = "trial".getBytes
