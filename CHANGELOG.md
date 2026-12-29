@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- `TestFilterPattern` preserves capitalized Scala test names and test names containing `.` after the class segment
+  instead of running the entire suite or matching zero classes.
 - Failed tests now emit `completed(FAILURE)` immediately after `failure`, nested test suites are explicitly completed
   before their enclosing suite completes, and unknown `-1` sbt event durations are clamped to `0`.
 - Test runner robustness: handle `null` `expected`/`obtained` in MUnit comparison failures, avoid unsafe `CompositeId`

@@ -50,6 +50,22 @@ class TestFilterPatternTest extends AnyFlatSpec, TableDrivenPropertyChecks, Matc
 
       // method name containing spaces
       ("org.gradle.SomeClass.some method containing spaces", "org.gradle.SomeClass", Some(TestName("some method containing spaces"))),
+
+      // capitalized Scala test names
+      ("org.example.MySpec.Adds two numbers", "org.example.MySpec", Some(TestName("Adds two numbers"))),
+      ("MySpec.Adds two numbers", "org.example.MySpec", Some(TestName("Adds two numbers"))),
+      ("*.MySpec.Adds two numbers", "org.example.MySpec", Some(TestName("Adds two numbers"))),
+      ("org.example.MySpec.Adds*", "org.example.MySpec", Some(TestWildcard("Adds"))),
+      ("org.example.MySpec.Adds two numbers", "org.example.OtherSpec", None),
+
+      // test names containing dots
+      ("org.example.MySpec.handles v1.2", "org.example.MySpec", Some(TestName("handles v1.2"))),
+      ("org.example.MySpec.Handles v1.2", "org.example.MySpec", Some(TestName("Handles v1.2"))),
+      ("MySpec.handles v1.2", "org.example.MySpec", Some(TestName("handles v1.2"))),
+      ("*.MySpec.handles v1.2", "org.example.MySpec", Some(TestName("handles v1.2"))),
+      ("org.example.MySpec.handles v1.2*", "org.example.MySpec", Some(TestWildcard("handles v1.2"))),
+      ("org.example.MySpec.*v1.2*", "org.example.MySpec", Some(TestWildcard("v1.2"))),
+      ("org.example.MySpec.handles v1.2", "org.example.OtherSpec", None)
     )
 
     forAll(data): (input, className, expected) =>

@@ -12,13 +12,32 @@ final class TestFilterPattern(pattern: String):
   private val star: Int = pattern.indexOf('*')
   private val bracket: Int = pattern.indexOf('[')
 
-  private val segments: Seq[String] =
-    if star >= 0 then TestFilterPattern.splitPreserveAllTokens(pattern.substring(0, star), '.')
-    else if bracket < 0 then TestFilterPattern.splitPreserveAllTokens(pattern, '.')
-    else
-      val cut: Seq[String] = TestFilterPattern.splitPreserveAllTokens(pattern.substring(0, bracket), '.')
-      if cut.isEmpty then Seq(pattern.substring(bracket))
-      else cut.init :+ (cut.last + pattern.substring(bracket))
+  private val pieces: Seq[String] = pattern.split("\\.", -1).toSeq
+  private val classSegmentIndex: Int = pieces.indexWhere(TestFilterPattern.isClassSegment)
+  // Once a capitalized class segment appears before a dot, keep the entire remainder as the method
+  // pattern so capitalized Scala test names and test names containing dots are preserved.
+  private val splitAtClass: Option[(Seq[String], String)] =
+    Option.when(classSegmentIndex >= 0 && classSegmentIndex < pieces.length - 1)(
+      pieces.take(classSegmentIndex + 1) -> pieces.drop(classSegmentIndex + 1).mkString(".")
+    )
+
+  private val segments: Seq[String] = splitAtClass match
+    case Some((classSegments, method)) =>
+      val classPrefix: String = classSegments.mkString(".")
+      val classStar: Int = classPrefix.indexOf('*')
+      if classStar >= 0 then
+        TestFilterPattern.splitPreserveAllTokens(classPrefix.substring(0, classStar), '.')
+      else
+        val methodStar: Int = method.indexOf('*')
+        val methodHead: String = if methodStar >= 0 then method.substring(0, methodStar) else method
+        classSegments :+ methodHead
+    case None =>
+      if star >= 0 then TestFilterPattern.splitPreserveAllTokens(pattern.substring(0, star), '.')
+      else if bracket < 0 then TestFilterPattern.splitPreserveAllTokens(pattern, '.')
+      else
+        val cut: Seq[String] = TestFilterPattern.splitPreserveAllTokens(pattern.substring(0, bracket), '.')
+        if cut.isEmpty then Seq(pattern.substring(bracket))
+        else cut.init :+ (cut.last + pattern.substring(bracket))
 
   private val simpleName: Boolean = pattern.nonEmpty && Character.isUpperCase(pattern.head)
 
@@ -51,18 +70,23 @@ final class TestFilterPattern(pattern: String):
         else if classHead != patternHead then false
         else matches(patternTail, classSegments.tail)
 
-  // The final dotted piece, when it is a method rather than a class.
-  private def methodSegment: Option[String] =
-    val pieces: Seq[String] = pattern.split("\\.", -1).toSeq
-    val hasMethod: Boolean =
-      pieces.nonEmpty &&
-      pieces.last.nonEmpty &&
-      !TestFilterPattern.isUpperCase(pieces.last) &&
-      (pieces.init.exists(TestFilterPattern.isUpperCase) || pieces.init.exists(_.contains('*')))
-    Option.when(hasMethod)(pieces.last)
+  // The method pattern after the class segment, or after a wildcard package prefix.
+  private def methodSegment: Option[String] = splitAtClass match
+    case Some((_, method)) => Option.when(method.nonEmpty)(method)
+    case None =>
+      val hasMethod: Boolean =
+        pieces.nonEmpty &&
+        pieces.last.nonEmpty &&
+        !TestFilterPattern.isUpperCase(pieces.last) &&
+        pieces.init.exists(_.contains('*'))
+      Option.when(hasMethod)(pieces.last)
 
 object TestFilterPattern:
   private def isUpperCase(string: String): Boolean = string.nonEmpty && Character.isUpperCase(string.head)
+
+  private def isClassSegment(segment: String): Boolean =
+    isUpperCase(segment) ||
+    (segment.startsWith("*") && segment.dropWhile(_ == '*').headOption.exists(Character.isUpperCase))
 
   // Apache StringUtils.splitPreserveAllTokens: an empty input is an empty array.
   // Java's String.split turns "" into Array("").
