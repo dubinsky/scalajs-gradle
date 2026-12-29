@@ -4,22 +4,26 @@ import com.google.debugging.sourcemap.SourceMapConsumerV3
 import com.google.debugging.sourcemap.proto.Mapping.OriginalMapping
 import org.podval.tools.build.SourceMapper
 import org.podval.tools.util.Files
-import java.io.File
+import java.io.{BufferedReader, File, FileInputStream, InputStreamReader}
 import java.net.URI
+import java.nio.charset.StandardCharsets
 import java.nio.file.Paths
+import scala.util.Using
 import scala.util.matching.Regex
 
 final class ClosureCompilerSourceMapper(sourceMapFile: File) extends SourceMapper:
   private var consumer: Option[SourceMapConsumerV3] = None
 
   override protected def getMapping(line: Int, column: Int): Option[SourceMapper.SourceLocation] =
-    if consumer.isEmpty then
-      val result: SourceMapConsumerV3 = new SourceMapConsumerV3
-      result.parse(Files.read(sourceMapFile).mkString("\n"))
-      consumer = Some(result)
+    if !sourceMapFile.isFile then None
+    else
+      if consumer.isEmpty then
+        val result: SourceMapConsumerV3 = new SourceMapConsumerV3
+        result.parse(Files.read(sourceMapFile).mkString("\n"))
+        consumer = Some(result)
 
-    Option(consumer.get.getMappingForLine(line, column))
-      .map(ClosureCompilerSourceMapper.toSourceLocation)
+      Option(consumer.get.getMappingForLine(line, column))
+        .map(ClosureCompilerSourceMapper.toSourceLocation)
 
 object ClosureCompilerSourceMapper:
   private val SourceMappingUrl: Regex = "^//# sourceMappingURL=(.+)$".r
@@ -28,12 +32,16 @@ object ClosureCompilerSourceMapper:
     val parent: File = entryFile.getParentFile
     require(parent != null, s"source map entry has no parent: $entryFile")
     val base: URI = directoryUri(parent)
-    Files.read(entryFile).findLast:
-      case SourceMappingUrl(_) => true
-      case _ => false
-    .flatMap:
-      case SourceMappingUrl(raw) => localFile(base, raw)
-      case _ => None
+    val lastUrl: Option[String] =
+      Using.resource(BufferedReader(InputStreamReader(FileInputStream(entryFile), StandardCharsets.UTF_8))): reader =>
+        Iterator
+          .continually(reader.readLine())
+          .takeWhile(_ != null)
+          .foldLeft(Option.empty[String]): (last, line) =>
+            line match
+              case SourceMappingUrl(raw) => Some(raw)
+              case _ => last
+    lastUrl.flatMap(localFile(base, _))
 
   private def directoryUri(directory: File): URI =
     val uri: URI = directory.getAbsoluteFile.toURI

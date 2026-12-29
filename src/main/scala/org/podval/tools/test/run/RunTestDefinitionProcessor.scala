@@ -46,17 +46,22 @@ final class RunTestDefinitionProcessor[D <: TestDefinition](
       runners = arrayAppend(runners, (framework.nameSbt, runner))
       runner
 
-  override def stop(): Unit = arrayForEach(runners, (frameworkName, runner: Runner) =>
-    val summary: String = runner.done
-    if !summary.isBlank then testResultProcessor.output(
-      testId = RunTestDefinitionProcessor.rootTestSuiteIdPlaceholder,
-      annotation = "test framework summary",
-      logLevel = LogLevel.INFO,
-      message = s"[$frameworkName]\n$summary"
+  override def stop(): Unit =
+    val toStop: Array[(String, Runner)] = synchronized:
+      val current: Array[(String, Runner)] = runners
+      runners = Array.empty
+      current
+    arrayForEach(toStop, (entry: (String, Runner)) =>
+      val summary: String = entry._2.done
+      if !summary.isBlank then testResultProcessor.output(
+        testId = RunTestDefinitionProcessor.rootTestSuiteIdPlaceholder,
+        annotation = "test framework summary",
+        logLevel = LogLevel.INFO,
+        message = s"[${entry._1}]\n$summary"
+      )
     )
-  )
 
-  private var stoppedNow: Boolean = false
+  @volatile private var stoppedNow: Boolean = false
 
   override def stopNow(): Unit =
     stoppedNow = true
@@ -77,14 +82,13 @@ final class RunTestDefinitionProcessor[D <: TestDefinition](
       then Array(DryRunSbtTask(taskDef))
       else getRunner(testClassRun.framework).tasks(Array(taskDef))
 
-    require(tasks.length == 1)
-    val task: Task = tasks(0)
-    require(TaskDefs.equal(task.taskDef, taskDef))
-
-    RunTestClass(
-      testResultProcessor = testResultProcessor,
-      frameworkUsesTestSelectorAsNested = testClassRun.framework.framework.usesTestSelectorAsNested,
-      parentId = null,
-      selectors = selectors,
-      task = task
-    ).run()
+    arrayForEach(tasks, (task: Task) =>
+      require(TaskDefs.equal(task.taskDef, taskDef))
+      RunTestClass(
+        testResultProcessor = testResultProcessor,
+        frameworkUsesTestSelectorAsNested = testClassRun.framework.framework.usesTestSelectorAsNested,
+        parentId = null,
+        selectors = selectors,
+        task = task
+      ).run()
+    )

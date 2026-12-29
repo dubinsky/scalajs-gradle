@@ -1,7 +1,7 @@
 package org.podval.tools.test.run
 
 import org.gradle.api.tasks.testing.TestResult.ResultType
-import org.podval.tools.util.Scala212Collections.{arrayAppend, arrayFind}
+import org.podval.tools.util.Scala212Collections.{arrayAppend, arrayFind, arrayForEach}
 import sbt.testing.{Event, NestedSuiteSelector, NestedTestSelector, Selector, SuiteSelector}
 
 /*
@@ -99,6 +99,13 @@ final private class EventHandler(runTestClass: RunTestClass):
           nestedClassTestId
     case _ => None
 
+  def completeNestedClasses(): Unit =
+    val toComplete: Array[(String, AnyRef)] = nestedClasses
+    nestedClasses = Array.empty
+    arrayForEach(toComplete, (entry: (String, AnyRef)) =>
+      testResultProcessor.completed(entry._2, null)
+    )
+
   def handleEvent(event: Event): Unit =
     runTestClass.debug(
       s"""EventHandler.handleEvent
@@ -130,6 +137,9 @@ final private class EventHandler(runTestClass: RunTestClass):
         !eventFor.isSuite &&
         arrayFind(skippedTests, Selectors.equal(_, eventFor.selector)).isEmpty
       then
+        // sbt.testing.Event.duration() returns -1 when duration is unknown.
+        val duration: Long = if event.duration > 0L then event.duration else 0L
+
         def startedThen(action: (TestResultProcessorEx, AnyRef) => Unit): Unit =
           val nestedClassTestId: Option[AnyRef] = handleNestedClass(eventFor)
           val eventTestId: AnyRef = testResultProcessor.generateId()
@@ -137,7 +147,7 @@ final private class EventHandler(runTestClass: RunTestClass):
             parentId = nestedClassTestId.getOrElse(runTestClass.testId),
             testId = eventTestId,
             selectors = eventFor,
-            startTime = endTime - event.duration
+            startTime = endTime - duration
           )
           action(testResultProcessor, eventTestId)
 
@@ -150,12 +160,16 @@ final private class EventHandler(runTestClass: RunTestClass):
             // and Weaver (https://github.com/typelevel/weaver-test/pull/183).
             // Since Gradle requires an exception to accompany a test failure,
             // we make one up:
-            startedThen(_.failure(_, new IllegalArgumentException(
-              "FAKE THROWABLE TO REPLACE EXCEPTION THAT THE TEST FRAMEWORK DID NOT REPORT"
-            )))
+            startedThen: (processor, testId) =>
+              processor.failure(testId, new IllegalArgumentException(
+                "FAKE THROWABLE TO REPLACE EXCEPTION THAT THE TEST FRAMEWORK DID NOT REPORT"
+              ))
+              processor.completed(testId, ResultType.FAILURE)
 
           case Result.Failure(throwable) =>
-            startedThen(_.failure(_, throwable))
+            startedThen: (processor, testId) =>
+              processor.failure(testId, throwable)
+              processor.completed(testId, ResultType.FAILURE)
 
           case Result.Success =>
             startedThen(_.completed(_, ResultType.SUCCESS))

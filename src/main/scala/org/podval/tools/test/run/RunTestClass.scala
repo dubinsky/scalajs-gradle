@@ -88,6 +88,7 @@ final private class RunTestClass(
     catch case throwable@(_: NoClassDefFoundError | _: IllegalAccessError | NonFatal(_)) =>
       testResultProcessor.failure(testId, throwable)
     finally
+      eventHandler.completeNestedClasses()
       testResultProcessor.completed(
         testId = testId,
         result = null
