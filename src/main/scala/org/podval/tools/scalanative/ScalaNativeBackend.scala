@@ -55,7 +55,7 @@ object ScalaNativeBackend extends NonJvmBackend(
   ).versionCompound
 
   override protected def pluginDependencies: Array[ScalaDependency] = Array.empty
-  override protected def withDefaultVersion: Array[ScalaDependency] = Array.empty
+  override protected def withDefaultVersion(project: Project): Array[ScalaDependency] = Array.empty
 
   override protected def withBackendVersion: Array[ScalaDependency] =
     Array("Native", "C", "Posix", "Windows", "Java", "Aux")

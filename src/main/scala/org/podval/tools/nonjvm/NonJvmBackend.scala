@@ -45,7 +45,7 @@ abstract class NonJvmBackend(
 
   protected def pluginDependencies: Array[ScalaDependency]
   protected def withBackendVersion: Array[ScalaDependency]
-  protected def withDefaultVersion: Array[ScalaDependency]
+  protected def withDefaultVersion(project: Project): Array[ScalaDependency]
 
   final def scalaDependency(
     what: String,
@@ -155,7 +155,7 @@ abstract class NonJvmBackend(
       taskName = "run",
       before = "Runs",
       after = "",
-      group = Tasks.otherGroup,
+      group = Tasks.applicationGroup,
       dependsOn = Some(link)
     )
     NonJvmBackend.assignLinkTask(run, link)
@@ -205,7 +205,7 @@ abstract class NonJvmBackend(
         scalaLibrary = projectScalaLibrary,
         requirements =
           (library(projectScalaLibrary) +: withBackendVersion).map(_.require(backendVersion)) ++
-          withDefaultVersion.map(_.require()) ++
+          withDefaultVersion(project).map(_.require()) ++
           implementation(projectScalaLibrary)
       ),
       one(Configurations.testRuntimeOnlyName(project), testBridge)

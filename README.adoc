@@ -491,7 +491,12 @@ The extension exposes:
 - the backend: `name`, `sourceRoot`, `suffix`, `backendVersion`
 - `testFramework(frameworkClass)` and `testFramework(frameworkClass, version)`, where `frameworkClass` is one of the
   classes listed under <<test-frameworks>> (for example `org.podval.tools.test.framework.MUnit`)
+- `junit4()` and `junit4(version)` — backend-aware shorthand that selects `JUnit4Jvm`, `JUnit4ScalaJS`, or
+  `JUnit4ScalaNative` for the current backend without separate imports or `if` branches
 - `scalaDependency(group, artifact, version)` and `scalaDependency(group, artifact, version, transformer)`
+- `includeDom`, default `true` (Scala.js only) — controls whether `org.scala-js:scalajs-dom` is added automatically to
+  `implementation`; set `includeDom = false` on pure Node.js or headless libraries to omit `scalajs-dom` from the
+  project's dependencies and published POM
 - `useArtifactSuffix`, default `true`, controls the suffix of the artifacts this project produces.
   Set it in the build script, or in an `afterEvaluate` block written in that same build script.
   The plugin reads it at the end of this project's configuration, after that block, and before other projects can
@@ -880,7 +885,7 @@ The table below lists what is added to what configurations.
 |org.scala-js:scalajs-dom
 |Scala.js
 |implementation
-|
+|unless `scalaBackend.includeDom = false`
 
 |Test Bridge
 |org.scala-js:scalajs-test-bridge
@@ -971,16 +976,15 @@ For linking of the test code, plugin adds `linkTest` task of type
 link:src/main/scala/org/podval/tools/scalajs/ScalaJSLinkTask.scala[org.podval.tools.scalajs.ScalaJSLinkTask.Test]; all
 tasks of this type automatically depend on the `testClasses` task.
 
-Link tasks expose a property `JSDirectory` that points to a directory with the resulting JavaScript, so that it can be,
-for example, copied where needed:
+Link tasks expose a `DirectoryProperty` named `jsDirectory` (as well as the legacy `File` property `JSDirectory`) that
+points to the directory with the resulting JavaScript, so downstream `Copy` / `Sync` tasks can wire it declaratively and
+with the configuration cache enabled:
 
 [source,groovy]
 ----
-link.doLast {
-  project.sync {
-    from link.JSDirectory
-    into jsDirectory
-  }
+tasks.register('copyJs', Sync) {
+  from tasks.named('link').flatMap { it.jsDirectory }
+  into jsDirectory
 }
 ----
 
@@ -1064,8 +1068,18 @@ Name of the module initializer ('main' in the example above) becomes the module 
 
 === Running
 
-Plugin adds `run` task for running the main code (if it is an application and not a library); this task automatically
-depends on the `link` task.
+Plugin adds `run` task in the `application` group for running the main code (if it is an application and not a library);
+this task automatically depends on the `link` task.
+`ScalaJSRunTask.Main` tasks accept `environment` (extra environment variables merged into Node.js's environment), and
+both `run` and `test` accept `nodeArgs` (extra Node.js CLI flags appended after any WebAssembly flags):
+
+[source,groovy]
+----
+run {
+  environment = [APP_ENV: 'dev']
+  nodeArgs = ['--max-old-space-size=4096']
+}
+----
 
 Additional tasks of type
 link:src/main/scala/org/podval/tools/scalajs/ScalaJSRunTask.scala[org.podval.tools.scalajs.ScalaJSRunTask.Main] can be
@@ -1477,8 +1491,19 @@ This is the class that will be run.
 
 === Running
 
-Plugin adds `run` task for running the main code (if it is an application and not a library); this task automatically
-depends on the `link` task.
+Plugin adds `run` task in the `application` group for running the main code (if it is an application and not a library);
+this task automatically depends on the `link` task.
+`ScalaNativeRunTask.Main` tasks accept `args` (also settable from the command line with `--args='...'`), `environment`,
+and `workingDir`:
+
+[source,groovy]
+----
+run {
+  args = ['--mode', 'fast']
+  environment = [APP_ENV: 'dev']
+  workingDir = layout.projectDirectory
+}
+----
 
 Additional tasks of type
 link:src/main/scala/org/podval/tools/scalanative/ScalaNativeRunTask.scala[org.podval.tools.scalanative.ScalaNativeRunTask.Main]
@@ -1595,6 +1620,7 @@ test {
   useSbt {
     includeCategories = ["itag1", "itag2"]
     excludeCategories = ["etag1", "etag2"]
+    args('-oD') // optional extra arguments passed to the sbt test framework runner
   }
 }
 ----
@@ -1972,15 +1998,7 @@ import org.podval.tools.scalanative.JUnit4ScalaNative
 import org.podval.tools.test.framework.*
 
 dependencies {
-  if (scalaBackend.jvm) {
-    testImplementation scalaBackend.testFramework(JUnit4Jvm)
-  }
-  if (scalaBackend.js) {
-    testImplementation scalaBackend.testFramework(JUnit4ScalaJS)
-  }
-  if (scalaBackend.native) {
-    testImplementation scalaBackend.testFramework(JUnit4ScalaNative)
-  }
+  testImplementation scalaBackend.junit4()
   if (!scalaBackend.native || scalaBackend.scala3) {
     testImplementation scalaBackend.testFramework(AirSpec)
   }

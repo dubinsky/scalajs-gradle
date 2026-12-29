@@ -82,7 +82,7 @@ object Named:
 
     private def forName(name: String): N = all
       .find(_.name == name)
-      .getOrElse(throw GradleException(s"Invalid $what '$name'."))
+      .getOrElse(throw GradleException(s"Invalid $what '$name'. Allowed values: ${all.map(_.name).mkString(", ")}."))
 
   abstract class BooleanCompanion(
     what: String,
@@ -111,7 +111,7 @@ object Named:
       def parse(value: String): Boolean =
         if value.equalsIgnoreCase("true") then true
         else if value.equalsIgnoreCase("false") then false
-        else throw GradleException(s"Invalid $what '$value'.")
+        else throw GradleException(s"Invalid $what '$value'. Allowed values: true, false.")
 
       val resolved: Boolean = overrideValue(providers, gradlePropertyName, key)
         .map(parse)

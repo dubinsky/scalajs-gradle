@@ -5,10 +5,10 @@ import org.gradle.api.{Project, Transformer}
 import org.gradle.api.provider.Property
 import org.podval.tools.build.{Artifact, Backend, DependencyVersion, ScalaDependency, ScalaLibrary,
   TestFramework, Version}
-import org.podval.tools.jvm.JvmBackend
+import org.podval.tools.jvm.{JUnit4Jvm, JvmBackend}
 import org.podval.tools.nonjvm.NonJvmBackend
-import org.podval.tools.scalajs.ScalaJSBackend
-import org.podval.tools.scalanative.ScalaNativeBackend
+import org.podval.tools.scalajs.{JUnit4ScalaJS, ScalaJSBackend}
+import org.podval.tools.scalanative.{JUnit4ScalaNative, ScalaNativeBackend}
 import org.podval.tools.util.Extensions
 import javax.inject.Inject
 
@@ -27,6 +27,10 @@ abstract class BackendExtension @Inject(
   // and its afterEvaluate. The mixed parent was configured first.
   // An explicit value wins over the inherited convention.
   UseArtifactSuffix.prepare(project, getUseArtifactSuffix)
+
+  // Controls whether Scala.js projects automatically add org.scala-js:scalajs-dom to implementation.
+  def getIncludeDom: Property[Boolean]
+  getIncludeDom.convention(true)
 
   private def nonJvmBackend: NonJvmBackend = getBackend match
     case nonJvm: NonJvmBackend => nonJvm
@@ -63,6 +67,23 @@ abstract class BackendExtension @Inject(
   final def getPluginScalaBinaryVersion: Version = getPluginScalaLibrary.scalaBinaryVersionPrefix
   final def getPluginScala2BinaryVersion: Version = getPluginScalaLibrary.scala2BinaryVersionPrefix
   final lazy val getPluginScalaLibrary: ScalaLibrary = ScalaLibrary.fromAmbientClasspath(project)
+
+  final def junit4(): String = junit4(None)
+
+  final def junit4(version: String): String = junit4(Some(Version(version)))
+
+  private def junit4(version: Option[Version]): String =
+    val framework: TestFramework = getBackend match
+      case JvmBackend => JUnit4Jvm
+      case ScalaJSBackend => JUnit4ScalaJS
+      case ScalaNativeBackend => JUnit4ScalaNative
+    framework
+      .withVersion(
+        backend = getBackend,
+        scalaLibrary = getScalaLibrary,
+        version = version
+      )
+      .dependencyNotation
 
   final def testFramework(frameworkClass: Class[? <: TestFramework]): String =
     testFramework(frameworkClass, None)

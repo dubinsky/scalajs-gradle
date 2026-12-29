@@ -64,7 +64,8 @@ final class BackendPlugin @Inject(
 
   private def mkMessage(message: String): String =
     s"""$message;
-       |to use one backend, set property '${Backend.property}' to one of
+       |to use one backend, set '${Backend.property}' (e.g. -P${Backend.property}=...)
+       |or `scalaBackend.backend` in settings.gradle to one of
        |${Strings.toString(Backend.all, _.fullName)};
        |to use multiple backends, create at least one of the subprojects
        |${Strings.toString(Backend.all, _.sourceRoot)}""".stripMargin

@@ -5,6 +5,7 @@ import org.gradle.api.internal.classpath.ModuleRegistry
 import org.gradle.api.internal.tasks.testing.TestFramework
 import org.gradle.api.internal.tasks.testing.filter.DefaultTestFilter
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.testing.TestFilter as TestFilterG
 import org.gradle.api.tasks.testing.junit.JUnitOptions
 import org.gradle.internal.Factory
@@ -20,7 +21,25 @@ import java.io.File
 import java.net.URL
 
 object SbtTestFramework:
-  class Options extends JUnitOptions
+  class Options extends JUnitOptions:
+    private var argsList: java.util.List[String] = new java.util.ArrayList[String]()
+
+    @Input
+    def getArgs: java.util.List[String] = argsList
+
+    def setArgs(args: java.util.List[String]): Unit =
+      argsList = if args == null then new java.util.ArrayList[String]() else new java.util.ArrayList[String](args)
+
+    @scala.annotation.varargs
+    def args(values: String*): Options =
+      values.foreach(argsList.add)
+      this
+
+    override def copyFrom(src: JUnitOptions): Unit =
+      super.copyFrom(src)
+      src match
+        case other: Options => setArgs(other.getArgs)
+        case _ => ()
 
   // A path segment names the artifact when it is the artifact, or the artifact
   // plus '_' and a Scala or backend suffix, or the artifact plus '-' and a version.
@@ -91,6 +110,7 @@ class SbtTestFramework(
   override def getProcessorFactory: RunTestDefinitionProcessorFactory[?] = RunTestDefinitionProcessorFactory(
     includeTags = options.getIncludeCategories.asScala.toArray,
     excludeTags = options.getExcludeCategories.asScala.toArray,
+    args = options.getArgs.asScala.toArray,
     output = output(),
     dryRun = dryRun.get,
     isJvm = testEnvironment().backend == JvmBackend

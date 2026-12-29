@@ -15,6 +15,7 @@ object RunTestDefinitionProcessor:
 final class RunTestDefinitionProcessor[D <: TestDefinition](
   includeTags: Array[String],
   excludeTags: Array[String],
+  args: Array[String] = Array.empty,
   output: Output,
   dryRun: Boolean,
   idGenerator: IdGenerator[?],
@@ -38,11 +39,12 @@ final class RunTestDefinitionProcessor[D <: TestDefinition](
 
   private def getRunner(framework: TestFramework.Loaded): Runner = synchronized:
     arrayFind(runners, _._1 == framework.nameSbt).map(_._2).getOrElse:
-      val args: Array[String] = arrayConcat(
+      val frameworkArgs: Array[String] = arrayConcat(
         framework.framework.additionalOptions(isJvm),
         framework.framework.tagOptions.map(_.args(includeTags, excludeTags)).getOrElse(Array.empty)
       )
-      val runner: Runner = framework.runner(args)
+      val runnerArgs: Array[String] = arrayConcat(frameworkArgs, args)
+      val runner: Runner = framework.runner(runnerArgs)
       runners = arrayAppend(runners, (framework.nameSbt, runner))
       runner
 

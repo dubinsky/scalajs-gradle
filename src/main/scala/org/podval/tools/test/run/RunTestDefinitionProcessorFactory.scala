@@ -15,6 +15,7 @@ import org.podval.tools.build.Output
 final class RunTestDefinitionProcessorFactory[D <: TestDefinition](
   includeTags: Array[String],
   excludeTags: Array[String],
+  args: Array[String] = Array.empty,
   output: Output,
   dryRun: Boolean,
   isJvm: Boolean
@@ -26,6 +27,7 @@ final class RunTestDefinitionProcessorFactory[D <: TestDefinition](
   ): RunTestDefinitionProcessor[D] = RunTestDefinitionProcessor[D](
     includeTags = includeTags,
     excludeTags = excludeTags,
+    args = args,
     output = output,
     dryRun = dryRun,
     idGenerator = idGenerator,
