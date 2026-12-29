@@ -34,7 +34,7 @@ final class LinkerSettings(
       invalid(s"`useWebAssembly = true` requires `esVersion` of at least '2022'; see ${LinkerSettings.webAssemblyDoc}")
 
   if jsEnv == JSEnvKind.JSDOMNodeJS && moduleKind != ModuleKind.NoModule then
-    invalid("`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`")
+    invalid("`jsEnv = 'Node.js+DOM'` requires `moduleKind = 'NoModule'`")
 
   if !StandardConfig.isValidJSHeader(jsHeader) then
     invalid("Invalid `jsHeader`: it must be empty or a JS comment that ends with a UNIX new line.")

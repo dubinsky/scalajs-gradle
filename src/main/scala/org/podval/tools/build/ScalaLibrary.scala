@@ -54,7 +54,7 @@ object ScalaLibrary:
     require(scala2Version.binaryVersion == ScalaBinaryVersion.Scala2_13)
 
     override def toString: String = s"Scala3WithScala3Library($scalaVersion)"
-    override def scala2Version: ScalaVersion = ScalaVersion.Unknow2_13
+    override def scala2Version: ScalaVersion = ScalaVersion.Unknown2_13
 
   private final class Scala3WithScala2Library(
     override val scalaVersion: ScalaVersion.Known,
@@ -82,7 +82,7 @@ object ScalaLibrary:
     case scala3@ScalaVersion.Known(ScalaBinaryVersion.Scala3WithScala3Library, _) =>
       Scala3WithScala3Library(scala3)
     case scala3@ScalaVersion.Known(ScalaBinaryVersion.Scala3WithScala2Library, _) =>
-      Scala3WithScala2Library(scala3, ScalaVersion.Unknow2_13)
+      Scala3WithScala2Library(scala3, ScalaVersion.Unknown2_13)
     case scala2@ScalaVersion.Known(_: ScalaBinaryVersion.Scala2, _) =>
       Scala2(scala2)
   

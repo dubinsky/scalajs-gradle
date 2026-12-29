@@ -100,7 +100,7 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       )
     )
     writeMainSource(runProject)
-    runProject.buildAndFail("link") should include("`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`")
+    runProject.buildAndFail("link") should include("`jsEnv = 'Node.js+DOM'` requires `moduleKind = 'NoModule'`")
 
     val testProject = write(
       "js-dom-esmodule-testlink",
@@ -117,7 +117,7 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
     )
     writeMainSource(testProject)
     writeTestSource(testProject)
-    testProject.buildAndFail("linkTest") should include("`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`")
+    testProject.buildAndFail("linkTest") should include("`jsEnv = 'Node.js+DOM'` requires `moduleKind = 'NoModule'`")
 
 
   "Scala Native link" should "default optimize to true and name a static library" in:

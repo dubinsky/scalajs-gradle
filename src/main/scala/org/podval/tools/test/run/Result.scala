@@ -17,7 +17,7 @@ object Result:
     status: Status,
     optionalThrowable: OptionalThrowable
   ): Result =
-    // Note: Can't use `Option.when()` here: it does not exist in Scala 2.21.
+    // Note: Can't use `Option.when()` here: it does not exist in Scala 2.12.
     val throwable: Option[Throwable] = if optionalThrowable.isEmpty then None else Some(optionalThrowable.get)
     
     status.name match

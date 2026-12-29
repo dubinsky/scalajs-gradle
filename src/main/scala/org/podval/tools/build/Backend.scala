@@ -43,7 +43,7 @@ abstract class Backend(
     isRunningInIntelliJ: Boolean
   ): Unit =
     OutputTask.configureTasks(project, isRunningInIntelliJ)
-    TestTask.configureTasks(project, testTaskClass)
+    TestTask.configureTasks(project, testTaskClass, testsCanNotBeForked)
 
   // Jar names are applied from a follow-up afterEvaluate.
   // A build-script afterEvaluate on this project can still set useArtifactSuffix,

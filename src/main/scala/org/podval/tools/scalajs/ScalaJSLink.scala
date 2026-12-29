@@ -136,7 +136,7 @@ object ScalaJSLink:
     abort: String => Nothing
   ): (Report.Module, Path, Input) =
     if jsEnvKind == JSEnvKind.JSDOMNodeJS && moduleKind != ModuleKind.NoModule then
-      abort(s"`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`")
+      abort(s"`jsEnv = 'Node.js+DOM'` requires `moduleKind = 'NoModule'`")
 
     val module: Report.Module = Report
       .deserialize(Files.readBytes(reportBinFile))
