@@ -66,6 +66,29 @@ class RunLinkWiringTest extends AnyFlatSpec, Matchers:
     output should include("TEST_LINKED_MODULE_KIND ESModule")
     output should include("LINK_TEST_MODULE_KIND ESModule")
 
+  it should "clamp maxParallelForks to 1 on manually registered ScalaJSRunTask.Test" in:
+    val customTest =
+      """tasks.register('extraTest', org.podval.tools.scalajs.ScalaJSRunTask.Test) {
+        |  linkTask = tasks.named('linkTest')
+        |  maxParallelForks = 4
+        |}
+        |tasks.register('report')
+        |gradle.projectsEvaluated {
+        |  def extra = tasks.named('extraTest').get()
+        |  def forks = extra.maxParallelForks
+        |  def nonForking = extra.testsCanNotBeForked.get()
+        |  tasks.named('report').configure {
+        |    def captured = "EXTRA_MAX_FORKS $forks\nEXTRA_NON_FORKING $nonForking"
+        |    doLast { println(captured) }
+        |  }
+        |}
+        |""".stripMargin
+    val project = write("custom-test-forks", Seq(customTest))
+    val output = project.build("report")
+    output should cacheStored
+    output should include("EXTRA_MAX_FORKS 1")
+    output should include("EXTRA_NON_FORKING true")
+
   private def cacheStored =
     include("Configuration cache entry stored") or include("Reusing configuration cache")
 

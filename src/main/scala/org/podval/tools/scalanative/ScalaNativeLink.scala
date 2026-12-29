@@ -71,11 +71,11 @@ final class ScalaNativeLink(
   
   override def link(): Unit =
     debug(s"ScalaNativeLink.link($config)")
-    interceptException(
-      Build.buildCachedAwait(config
-        .withLogger(backendLogger)
-      )(using Scope.forever)
-    )
+    interceptException:
+      Scope: (scope: Scope) =>
+        Build.buildCachedAwait(config
+          .withLogger(backendLogger)
+        )(using scope)
     // File name only. A build-cache hit restores this file next to the binary in the
     // local build directory; an absolute path would still name the machine that linked.
     Files.write(binaryPathFile, artifactPath.getFileName.toString)

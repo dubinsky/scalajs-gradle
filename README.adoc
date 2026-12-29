@@ -967,7 +967,7 @@ Further tasks of this type can be registered beside `link`.
 Every task of this type depends on the `classes` task.
 Each one writes under `build/tmp/<task name>`, so two tasks do not share an output directory.
 
-For linking of the test code, plugin adds `testLink` task of type
+For linking of the test code, plugin adds `linkTest` task of type
 link:src/main/scala/org/podval/tools/scalajs/ScalaJSLinkTask.scala[org.podval.tools.scalajs.ScalaJSLinkTask.Test]; all
 tasks of this type automatically depend on the `testClasses` task.
 
@@ -1020,7 +1020,7 @@ Setting `optimization` to `Full` enables:
 The Closure Compiler is not run.
 
 `minify` maps to Scala.js `withMinify`.
-`link` and `testLink` take the same property.
+`link` and `linkTest` take the same property.
 When WebAssembly is off, `minify` is the JS minifier.
 When `useWebAssembly` is true, `minify` only turns Wasm debug info off.
 
@@ -1114,7 +1114,7 @@ https://phantomjs.org/[PhantomJS] is not supported: the project has been abandon
 
 https://github.com/scala-js/scala-js-env-selenium[Selenium] is not supported: the project seems to be abandoned.
 
-https://github.com/gmkumar2005/scala-js-env-playwright[Playwright] ('io.github.gmkumar2005:scala-js-env-playwright_2.13:{version-scala-js-env-playwright}')
+https://github.com/gmkumar2005/scala-js-env-playwright[Playwright] (`io.github.gmkumar2005:scala-js-env-playwright`)
 is not supported: the project publishes artifacts https://github.com/gmkumar2005/scala-js-env-playwright/issues/17[only]
 for Scala 2.12.
 
@@ -1410,7 +1410,7 @@ Further tasks of this type can be registered beside `link`.
 Every task of this type depends on the `classes` task.
 Each one writes under `build/tmp/<task name>`, so two tasks do not share an output directory.
 
-For linking of the test code, plugin adds `testLink` task of type
+For linking of the test code, plugin adds `linkTest` task of type
 link:src/main/scala/org/podval/tools/scalanative/ScalaNativeLinkTask.scala[org.podval.tools.scalanative.ScalaNativeLinkTask.Test]
 ; all tasks of this type automatically depend on the `testClasses` task.
 
@@ -1534,15 +1534,13 @@ Any such task will automatically depend on the `testClasses` task (and `testRunt
 
 For Scala.js the type of the test task is
 link:src/main/scala/org/podval/tools/scalajs/ScalaJSRunTask.scala[org.podval.tools.scalajs.ScalaJSRunTask.Test].
-Such test tasks have to depend on a `ScalaJSLinkTask.Test` task.
-The `test` task added by the plugin does it automatically; for manually added tasks this dependency has to be added
-manually.
+The `test` task added by the plugin wires `linkTask` to `linkTest` automatically; for manually added tasks, set
+`linkTask = tasks.named('linkTest')` (or another `ScalaJSLinkTask.Test` task), which also adds the dependency.
 
 For Scala Native the type of the test task is
 link:src/main/scala/org/podval/tools/scalanative/ScalaNativeRunTask.scala[org.podval.tools.scalanative.ScalaNativeRunTask.Test].
-Such test tasks have to depend on a `ScalaNativeLinkTask.Test` task.
-The `test` task added by the plugin does it automatically; for manually added tasks this dependency has to be added
-manually.
+The `test` task added by the plugin wires `linkTask` to `linkTest` automatically; for manually added tasks, set
+`linkTask = tasks.named('linkTest')` (or another `ScalaNativeLinkTask.Test` task), which also adds the dependency.
 
 [#test-filtering]
 === Test Filtering
@@ -1857,7 +1855,7 @@ Framework-specific information for the frameworks that _are_ supported follows.
 |{version-framework-junit4-scala-js}
 |Scala 2
 
-|JUni4 for Scala Native
+|JUnit4 for Scala Native
 |org.scala-native:junit-runtime
 |native
 |{version-framework-junit4-scala-native}
@@ -1997,7 +1995,7 @@ dependencies {
 }
 ----
 
-=== Junit4
+=== JUnit4
 JUnit4 SBT interface (`com.github.sbt:junit-interface`) is a separate project from JUnit4 itself; SBT interface
 dependency brings in the underlying framework dependency `junit:junit` transitively; its version can be overridden in
 the Gradle build script.
@@ -2124,7 +2122,7 @@ Tag tests with values that are instances of `munit.Tag`:
 
 [source, scala]
 ----
-val include = new munit.Tag("org.podval.tools.test.ExcludedTest")
+val include = new munit.Tag("org.podval.tools.test.IncludedTest")
 val exclude = new munit.Tag("org.podval.tools.test.ExcludedTest")
 test("excluded".tag(include).tag(exclude)) {}
 ----

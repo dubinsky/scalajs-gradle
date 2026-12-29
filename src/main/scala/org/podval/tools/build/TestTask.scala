@@ -21,14 +21,15 @@ import org.podval.tools.util.{Reflection, Tasks}
 object TestTask:
   def configureTasks[T <: TestTask[?]](
     project: Project,
-    testTaskClass: Class[T]
+    testTaskClass: Class[T],
+    testsCanNotBeForked: Boolean
   ): Unit = Tasks.configureEach(
     project,
     testTaskClass,
     (testTask: T) =>
       testTask.setGroup(Tasks.verificationGroup)
       testTask.useSbt()
-      testTask.getTestsCanNotBeForked.convention(false)
+      testTask.getTestsCanNotBeForked.convention(testsCanNotBeForked)
   )
 
 @CacheableTask

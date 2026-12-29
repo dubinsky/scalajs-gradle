@@ -4,7 +4,8 @@ import org.gradle.api.logging.LogLevel
 import org.gradle.process.{ExecOperations, ExecSpec}
 import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.ListHasAsScala
-import java.io.{BufferedReader, InputStream, InputStreamReader, OutputStream}
+import java.io.{BufferedReader, ByteArrayOutputStream, InputStream, InputStreamReader, OutputStream}
+import java.nio.charset.StandardCharsets
 
 // Based on org.scalajs.sbtplugin.PipeOutputThread;
 // see https://github.com/scala-js/scala-js/blob/main/sbt-plugin/src/main/scala/org/scalajs/sbtplugin/PipeOutputThread.scala
@@ -97,28 +98,32 @@ final class Runner(
     outputStreams.foreach(_.flush())
 
 object Runner:
-  // Rewritten from code suggested by the Google Search AI ;)
-  private final class CallbackOutputStream(log: String => Unit) extends OutputStream:
-    private val currentLine: StringBuilder = new StringBuilder
+  private[build] final class CallbackOutputStream(log: String => Unit) extends OutputStream:
+    private val buffer: ByteArrayOutputStream = new ByteArrayOutputStream
 
     override def write(b: Int): Unit =
       if b == '\n'
       then flushCurrentLine()
-      else currentLine.append(b.toChar)
+      else buffer.write(b)
 
     override def flush(): Unit =
-      if currentLine.nonEmpty
+      if buffer.size > 0
       then flushCurrentLine()
 
     private def flushCurrentLine(): Unit =
-      log(currentLine.toString)
-      currentLine.setLength(0) // Clear the buffer
+      val bytes: Array[Byte] = buffer.toByteArray
+      val length: Int =
+        if bytes.nonEmpty && bytes(bytes.length - 1) == '\r'
+        then bytes.length - 1
+        else bytes.length
+      log(new String(bytes, 0, length, StandardCharsets.UTF_8))
+      buffer.reset()
 
   private def pipeOutputThread(
     from: Option[InputStream],
     log: String => Unit
   ): List[Thread] = from.toList.map: (from: InputStream) =>
-    val reader: BufferedReader = BufferedReader(InputStreamReader(from))
+    val reader: BufferedReader = BufferedReader(InputStreamReader(from, StandardCharsets.UTF_8))
 
     @tailrec def loop(): Unit =
       val line: String = reader.readLine()

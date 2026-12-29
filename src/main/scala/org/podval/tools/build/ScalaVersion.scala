@@ -41,7 +41,7 @@ object ScalaVersion:
   // matters only for dependencies with `isScalaVersionFull`,
   // ScalaLibrary.fromScalaVersion() is only used with `FrameworkDescriptor` dependencies,
   // which are not `isScalaVersionFull` (only Scala compiler plugins are).
-  case object Unknow2_13 extends ScalaVersion:
+  case object Unknown2_13 extends ScalaVersion:
     override def binaryVersion: ScalaBinaryVersion = ScalaBinaryVersion.Scala2_13
 
     override def toString: String = s"Unknown $binaryVersion Scala version"
@@ -53,7 +53,7 @@ object ScalaVersion:
     override def crossVersion: Version = binaryVersion.prefix
 
     override def version: Version = throw IllegalArgumentException(
-      s"""$this: full version is not know;
+      s"""$this: full version is not known;
          |ScalaLibrary was constructed from a Scala 3 version,
          |not from a classpath nor Gradle configuration
          |""".stripMargin

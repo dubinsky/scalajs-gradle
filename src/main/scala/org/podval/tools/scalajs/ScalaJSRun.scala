@@ -40,8 +40,8 @@ final class ScalaJSRun(
           .withOnOutputStream((out: Option[InputStream], err: Option[InputStream]) => runner.start(out, err))
           .withLogger(backendLogger)
       )
-      Await.result(awaitable = jsRun.future, atMost = Duration.Inf)
-      jsRun.close()
+      try Await.result(awaitable = jsRun.future, atMost = Duration.Inf)
+      finally jsRun.close()
 
   override def testEnvironment(isScala3: Boolean): TestEnvironment[ScalaJSBackend.type] =
     val (_: Report.Module, modulePath: Path, input: Input) = linkedModule

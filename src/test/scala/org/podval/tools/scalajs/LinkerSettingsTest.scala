@@ -82,8 +82,8 @@ class LinkerSettingsTest extends AnyFlatSpec, Matchers:
 
     val esModule: GradleException = intercept[GradleException]:
       settings(moduleKind = ModuleKind.ESModule, jsEnv = JSEnvKind.JSDOMNodeJS)
-    esModule.getMessage shouldBe "`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`"
+    esModule.getMessage shouldBe "`jsEnv = 'Node.js+DOM'` requires `moduleKind = 'NoModule'`"
 
     val commonJS: GradleException = intercept[GradleException]:
       settings(moduleKind = ModuleKind.CommonJSModule, jsEnv = JSEnvKind.JSDOMNodeJS)
-    commonJS.getMessage shouldBe "`jsEnv = 'Node.js+DOM' requires `moduleKind = 'NoModule'`"
+    commonJS.getMessage shouldBe "`jsEnv = 'Node.js+DOM'` requires `moduleKind = 'NoModule'`"

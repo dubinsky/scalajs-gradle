@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Manually registered non-JVM test tasks (`ScalaJSRunTask.Test` and `ScalaNativeRunTask.Test`) now inherit
+  `testsCanNotBeForked = true` so `getMaxParallelForks` clamps to `1`, and `README.adoc` fixes stale `testLink` /
+  `dependsOn` references and typos.
+- `Runner.CallbackOutputStream` decodes process output as UTF-8 and strips trailing `\r`, `ScalaJSRun.run` closes
+  `JSRun` in `finally`, and `ScalaNativeLink.link` uses a link-scoped `Scope` instead of `Scope.forever`.
 - JVM test detection inspects method-level annotations, so standard JUnit 4 test classes with `@Test` only on methods
   (including inherited `@Test` methods and `@RunWith` classes with `@Test` methods) are discovered without placing
   `@Test` on the class.

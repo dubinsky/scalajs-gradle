@@ -158,7 +158,7 @@ abstract class NonJvmBackend(
     )
     NonJvmBackend.assignLinkTask(run, link)
 
-    // Register 'testLink' task.
+    // Register 'linkTest' task.
     val linkTest: TaskProvider[?] = registerTask(
       project,
       taskClass = testLinkTaskClass,
