@@ -3,7 +3,7 @@ package org.podval.tools.backend
 import org.gradle.api.{Action, Project, Task}
 import org.gradle.api.file.SourceDirectorySet
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
-import org.gradle.api.tasks.{AbstractCopyTask, SourceTask}
+import org.gradle.api.tasks.SourceTask
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.podval.tools.util.{Configurations, Tasks}
 import scala.jdk.CollectionConverters.SetHasAsScala
@@ -29,10 +29,12 @@ object IntelliJSharedSources:
   ): Unit =
     Configurations.addDependency(project, Configurations.implementationName(project), shared)
 
+    // Register on disjoint task types: AbstractArchiveTask extends AbstractCopyTask, so registering
+    // on both would fire doFirst twice and attach raw resources directly to jar.
     Set(
       classOf[SourceTask],
-      classOf[AbstractArchiveTask],
-      classOf[AbstractCopyTask]
+      classOf[ProcessResources],
+      classOf[AbstractArchiveTask]
     )
       .foreach(Tasks.configureEach(
         project,
@@ -43,6 +45,9 @@ object IntelliJSharedSources:
         )
       ))
 
+  private def isSourcesArchive(archive: AbstractArchiveTask): Boolean =
+    archive.getName.toLowerCase.contains("sources")
+
   private def attachToTask(task: Task, attachments: Seq[Attachment]): Unit =
     // Gradle names the test sources archive `testSourcesJar`, which does not contain `Test`.
     val sourceSetName: String =
@@ -51,11 +56,12 @@ object IntelliJSharedSources:
       if attachment.resources then
         task match
           case process: ProcessResources => attachment.directories.foreach(process.from(_))
-          case copy: AbstractCopyTask => attachment.directories.foreach(copy.from(_))
+          case archive: AbstractArchiveTask if isSourcesArchive(archive) =>
+            attachment.directories.foreach(archive.from(_))
           case _ => ()
       else
         task match
           case source: SourceTask => attachment.directories.foreach(directory => source.source(directory))
-          case archive: AbstractArchiveTask if archive.getName.contains("sources") =>
+          case archive: AbstractArchiveTask if isSourcesArchive(archive) =>
             attachment.directories.foreach(archive.from(_))
           case _ => ()

@@ -78,16 +78,14 @@ final class SingleBackendProject(
     )
 
   private def addSharedSources(shared: Project): Unit =
-    def sharedDirectories: Seq[File] =
-      Seq(Configurations.mainSourceSet, Configurations.testSourceSet).flatMap: sourceSetGetter =>
-        Seq[SourceSet => SourceDirectorySet](
-          Extensions.getByType(_, classOf[ScalaSourceDirectorySet]),
-          _.getResources
-        ).flatMap: directorySetGetter =>
-          IntelliJSharedSources.directories(directorySetGetter(sourceSetGetter(shared)))
+    def sharedDirectories(
+      sourceSetGetter: Project => SourceSet,
+      directorySetGetter: SourceSet => SourceDirectorySet
+    ): Seq[File] =
+      IntelliJSharedSources.directories(directorySetGetter(sourceSetGetter(shared)))
 
     def add(): Unit = addSources: (sourceSetGetter, _, directorySetGetter) =>
-      IntelliJSharedSources.directories(directorySetGetter(sourceSetGetter(shared)))
+      sharedDirectories(sourceSetGetter, directorySetGetter)
         .filterNot(SingleBackendProject.isVersionSpecific)
 
     def attach(): Unit =
@@ -96,13 +94,13 @@ final class SingleBackendProject(
         // Shared version-specific roots stay on the share. This backend adds the siblings
         // that match its own Scala version, including a share that has resources-3 and no
         // plain resources directory.
-        val extraParents: Seq[File] = sharedDirectories
-          .filter(SingleBackendProject.isVersionSpecific)
-          .flatMap(directory => Option(directory.getParentFile))
-          .distinct
         addVersionSpecificSourcesNow(
           BackendExtension.get(project).getScalaLibrary.scalaVersion,
-          extraParents
+          (sourceSetGetter, directorySetGetter) =>
+            sharedDirectories(sourceSetGetter, directorySetGetter)
+              .filter(SingleBackendProject.isVersionSpecific)
+              .flatMap(directory => Option(directory.getParentFile))
+              .distinct
         )
       if !isRunningInIntelliJ then addAndScan()
       else IntelliJSharedSources.defer(project, shared, sharedSourceAttachments(shared))

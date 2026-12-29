@@ -5,10 +5,13 @@ import org.podval.tools.test.testproject.{Fragments, TestProject}
 import org.podval.tools.util.Files
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import scala.jdk.CollectionConverters.EnumerationHasAsScala
 import java.io.File
+import java.util.zip.ZipFile
 
 class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
   private val scala3 = ScalaBinaryVersion.Scala3WithScala3Library.scalaVersionDefault
+  private val scala213 = ScalaBinaryVersion.Scala2_13.scalaVersionDefault
 
   "a command-line mixed build" should "attach shared directories during configuration and compile them" in:
     val project = mixedProject("cli-shared", ideaActive = false, extraSharedSrcDir = false)
@@ -65,6 +68,89 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
     compiled(project, "shared/Shared.class") shouldBe true
     compiled(project, "jvm/Use.class") shouldBe true
     compiled(project, "jvm/UseAgain.class") shouldBe true
+
+  it should "package shared sources and resources into jar, sourcesJar, and testSourcesJar without duplicates" in:
+    val project = mixedProject("idea-archives", ideaActive = true, extraSharedSrcDir = false)
+    Files.write(
+      File(project.projectDir, "jvm/build.gradle"),
+      """java {
+        |  withSourcesJar()
+        |}
+        |tasks.register('testSourcesJar', Jar) {
+        |  archiveClassifier = 'test-sources'
+        |  from sourceSets.test.allSource
+        |}
+        |""".stripMargin
+    )
+    Files.write(File(project.projectDir, "shared/src/test/resources/shared-test.txt"), "shared-test\n")
+
+    val output = project.build(":jvm:jar", ":jvm:sourcesJar", ":jvm:testSourcesJar")
+    output should cacheStored
+
+    val libsDir = File(project.projectDir, "jvm/build/libs")
+    val mainJar = jarEntries(File(libsDir, "jvm_3.jar"))
+    mainJar should contain("shared/Shared.class")
+    mainJar should contain("shared/Only3.class")
+    mainJar should contain("shared.txt")
+
+    val sourcesJar = jarEntries(File(libsDir, "jvm_3-sources.jar"))
+    sourcesJar should contain("shared/Shared.scala")
+    sourcesJar should contain("shared/Only3.scala")
+    sourcesJar should contain("shared.txt")
+
+    val testSourcesJar = jarEntries(File(libsDir, "jvm_3-test-sources.jar"))
+    testSourcesJar should contain("shared/SharedTest.scala")
+    testSourcesJar should contain("shared-test.txt")
+
+  it should "attach child-version shared sources when the parent has no matching version-specific root" in:
+    val daemonJvmArguments = Seq("-Didea.active=true", "-Dorg.podval.tools.test.daemon=intellij-shared-sources")
+    val project = TestProject(Seq("intellij-shared-sources", "idea-child-version"), daemonJvmArguments)
+    val writer = project.writer(None)
+    writer.writeSettings(Seq(
+      Fragments.settingsManagement,
+      Fragments.rootProjectName("idea-child-version"),
+      Fragments.includeScalaJsPluginBuild,
+      Fragments.includeSubprojects(Seq("jvm", "shared"))
+    ))
+    writer.writeBuild(Seq(
+      Fragments.applyScalaJsPlugin,
+      Fragments.scalaVersion(scala3)
+    ))
+    Files.write(File(project.projectDir, "jvm/build.gradle"), s"scala.scalaVersion = '$scala213'\n")
+    Files.write(File(project.projectDir, "shared/build.gradle"), "")
+    Files.write(
+      File(project.projectDir, "shared/src/main/scala/shared/Shared.scala"),
+      """package shared
+        |object Shared {
+        |  def marker: Int = 1
+        |}
+        |""".stripMargin
+    )
+    // No shared/src/main/scala-3 directory: only scala-2.13 exists next to plain scala.
+    Files.write(
+      File(project.projectDir, "shared/src/main/scala-2.13/shared/Only213.scala"),
+      """package shared
+        |object Only213 {
+        |  def marker: Int = 213
+        |}
+        |""".stripMargin
+    )
+    Files.write(
+      File(project.projectDir, "jvm/src/main/scala/jvm/Use213.scala"),
+      """package jvm
+        |object Use213 {
+        |  def total: Int = shared.Shared.marker + shared.Only213.marker
+        |}
+        |""".stripMargin
+    )
+    deleteRecursively(File(project.projectDir, "jvm/build"))
+    deleteRecursively(File(project.projectDir, ".gradle/configuration-cache"))
+
+    val output = project.build(":jvm:compileScala")
+    output should cacheStored
+    compiled(project, "shared/Shared.class") shouldBe true
+    compiled(project, "shared/Only213.class") shouldBe true
+    compiled(project, "jvm/Use213.class") shouldBe true
 
   private def mixedProject(
     caseName: String,
@@ -187,6 +273,11 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
 
   private def resourceCopied(project: TestProject): Boolean =
     File(project.projectDir, "jvm/build/resources/main/shared.txt").isFile
+
+  private def jarEntries(jar: File): Set[String] =
+    val zip = ZipFile(jar)
+    try zip.entries().asScala.map(_.getName).toSet
+    finally zip.close()
 
   private def cacheStored =
     include("Configuration cache entry stored") or include("Reusing configuration cache")
