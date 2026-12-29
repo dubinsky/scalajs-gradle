@@ -7,12 +7,11 @@ import org.gradle.api.plugins.scala.ScalaBasePlugin
 import org.gradle.api.plugins.{JavaPluginExtension, JvmTestSuitePlugin}
 import org.gradle.api.tasks.SourceSet
 import org.gradle.api.{Action, Project}
-import org.gradle.util.internal.TextUtil
 
 object Configurations:
   def scalaCompilerPluginsName: String = ScalaBasePlugin.SCALA_COMPILER_PLUGINS_CONFIGURATION_NAME
 
-  def testScalaCompilerPluginsName: String = TextUtil.toLowerCamelCase(s"test $scalaCompilerPluginsName")
+  def testScalaCompilerPluginsName: String = s"test${scalaCompilerPluginsName.capitalize}"
 
   private def sourceSet(project: Project, sourceSetName: String): SourceSet = Extensions
     .getByType(project, classOf[JavaPluginExtension])

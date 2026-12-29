@@ -20,6 +20,19 @@ class VersionTest extends AnyFlatSpec, Matchers, TableDrivenPropertyChecks:
     forAll(data): (left: String, right: String, expected: Int) =>
       Version(left).compare(Version(right)) shouldBe expected
 
+  "Version and ScalaVersion.Known" should "keep hashCode consistent with equals in Set and Map" in:
+    val v1 = Version("3.10.1")
+    val v2 = Version("3.10.1")
+    v1 shouldBe v2
+    v1.hashCode shouldBe v2.hashCode
+    Set(v1).contains(v2) shouldBe true
+
+    val sv1 = ScalaVersion(v1)
+    val sv2 = ScalaVersion(v2)
+    sv1 shouldBe sv2
+    sv1.hashCode shouldBe sv2.hashCode
+    Set(sv1).contains(sv2) shouldBe true
+
   "ScalaDependency.isScalaVersion" should "require a full Scala version for compiler plugins" in :
     val plugin: ScalaDependency = ScalaDependency(
       backend = JvmBackend,

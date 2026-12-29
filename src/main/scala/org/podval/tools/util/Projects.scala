@@ -2,7 +2,7 @@ package org.podval.tools.util
 
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.{Plugin, Project}
-import scala.jdk.CollectionConverters.SetHasAsScala
+import scala.jdk.CollectionConverters.MapHasAsScala
 import java.io.File
 
 object Projects:
@@ -18,11 +18,12 @@ object Projects:
   
   def projectDirName(project: Project): String = projectDir(project).getName
 
-  // We look up projects by their *directory* names, not by their *project* names,
+  // We look up direct child projects by their *directory* names, not by their *project* names,
   // so `Option(project.findProject(name))` does not do it for projects renamed in `settings.gradle` ;)
   def findSubProject(project: Project, name: String): Option[Project] = project
-    .getSubprojects
+    .getChildProjects
     .asScala
+    .values
     .find(projectDirName(_) == name)
 
   def findProperty(project: Project, propertyName: String): Option[String] =

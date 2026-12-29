@@ -63,11 +63,3 @@ object Scala212Collections:
       result = result.concat(array(i))
       i = i + 1
     result
-
-  def readStrings(string: String, separator: String): Array[String] =
-    // Now that we split the containing string with "-1",
-    // empty string turns into an array with one empty string in it...
-    val strings: Array[String] = string.split(separator)
-    if strings.length == 1 && strings(0).isEmpty
-    then Array.empty
-    else strings

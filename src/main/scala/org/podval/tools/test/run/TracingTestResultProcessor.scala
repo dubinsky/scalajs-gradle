@@ -7,7 +7,7 @@ import org.gradle.api.tasks.testing.{TestFailure, TestOutputEvent}
 class TracingTestResultProcessor(delegate: TestResultProcessor) extends TestResultProcessor:
   private val logger: Logger = Logging.getLogger(getClass)
   
-  private def trace(message: String): Unit = logger.debug(s"TracingTestResultProcessor: $message", null, null, null)
+  private def trace(message: String): Unit = logger.debug("TracingTestResultProcessor: {}", Array[AnyRef](message)*)
   
   override def output(testId: AnyRef, event: TestOutputEvent): Unit =
     // Not tracing the output: it already gets printed at level INFO by Gradle

@@ -111,17 +111,3 @@ final class TestClassVisitor private(
   
   private def detect(detectors: Seq[FingerprintDetector], name: String): FingerprintDetector.Many =
     detectors.toSet.filter(_.name == name)
-
-  override def visitInnerClass(
-    name: String,
-    outerName: String,
-    innerName: String,
-    access: Int
-  ): Unit =
-    if ignoreNonStaticInnerClass && innerClassIsNonStatic(name, access) then isAbstract = true
-
-  private def ignoreNonStaticInnerClass: Boolean = false
-
-  private def innerClassIsNonStatic(name: String, access: Int): Boolean =
-    name == _className.get &&
-    (access & Opcodes.ACC_STATIC) == 0

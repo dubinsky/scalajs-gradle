@@ -3,8 +3,10 @@ package org.podval.tools.util
 import org.gradle.api.file.{ArchiveOperations, CopySpec, FileSystemOperations, FileTree}
 import org.slf4j.{Logger, LoggerFactory}
 import scala.io.Source
-import java.io.{BufferedWriter, File, FileWriter}
+import scala.util.Using
+import java.io.{BufferedWriter, File, FileOutputStream, OutputStreamWriter}
 import java.net.URL
+import java.nio.charset.StandardCharsets
 import java.nio.file.Paths
 
 object Files:
@@ -12,16 +14,13 @@ object Files:
 
   def write(file: File, content: String): Unit =
     logger.debug(s"Writing $file")
-    file.getParentFile.mkdirs()
-    val writer: BufferedWriter = BufferedWriter(new FileWriter(file))
-    try writer.write(content) finally writer.close()
+    Option(file.getParentFile).foreach(_.mkdirs())
+    Using.resource(new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8))):
+      _.write(content)
 
   def read(file: File): Seq[String] =
-    val source = Source.fromFile(file)
     // `toList` materializes the iterator before closing the source
-    val result = source.getLines().toList
-    source.close
-    result
+    Using.resource(Source.fromFile(file, StandardCharsets.UTF_8.name))(_.getLines().toList)
 
   def readBytes(file: File): Array[Byte] =
     java.nio.file.Files.readAllBytes(Paths.get(file.toURI))
@@ -72,7 +71,7 @@ object Files:
     val isZip: Boolean = artifact.getName.endsWith(".zip")
     val from: FileTree =
       if isZip then archiveOperations.zipTree(artifact) else archiveOperations.tarTree(artifact)
-    into.mkdir()
+    into.mkdirs()
     fileSystemOperations.copy((spec: CopySpec) =>
       spec.from(from)
       spec.into(into)

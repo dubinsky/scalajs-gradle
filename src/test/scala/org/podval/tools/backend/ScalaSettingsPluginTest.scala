@@ -154,6 +154,43 @@ class ScalaSettingsPluginTest extends AnyFlatSpec, Matchers:
     output should include("v3/js")
     output should include("v213/js")
 
+  it should "not re-include a backend directory already included and renamed" in:
+    val testProject: TestProject = TestProject(Seq("settings-plugin", "pre-renamed"))
+    val writer = testProject.writer(None)
+    writer.writeSettings(Seq(
+      s"""pluginManagement {
+         |  includeBuild '${TestProject.root.getAbsolutePath}'
+         |  repositories {
+         |    mavenLocal()
+         |    mavenCentral()
+         |    gradlePluginPortal()
+         |  }
+         |}
+         |
+         |plugins {
+         |  id 'org.podval.tools.scala.settings' version '0.0.0'
+         |}
+         |
+         |dependencyResolutionManagement {
+         |  repositories {
+         |    mavenCentral()
+         |  }
+         |}
+         |
+         |rootProject.name = 'pre-renamed'
+         |include 'core', 'core:js'
+         |project(':core:js').name = 'custom-js'
+         |scalaBackend.includeBackendProjects()
+         |""".stripMargin
+    ))
+    Seq("core/js", "core/jvm").foreach(path => File(testProject.projectDir, path).mkdirs())
+
+    projectPaths(testProject.build("projects")) shouldBe Set(
+      ":core",
+      ":core:custom-js",
+      ":core:core-jvm"
+    )
+
   private def project(
     caseName: String,
     backend: Option[String],

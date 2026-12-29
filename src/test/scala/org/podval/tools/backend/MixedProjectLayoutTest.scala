@@ -35,6 +35,25 @@ class MixedProjectLayoutTest extends AnyFlatSpec, Matchers:
     )
     project.buildAndFail("help") should include("shared source root 'shared-js'")
 
+  "direct backend lookup" should "pick the direct child even when a nested subproject has the same directory name" in:
+    val testProject: TestProject = TestProject(Seq("mixed-layout", "nested-same-dir"))
+    val writer = testProject.writer(None)
+    writer.writeSettings(Seq(
+      Fragments.settingsManagement,
+      Fragments.rootProjectName("nested-same-dir"),
+      Fragments.includeScalaJsPluginBuild,
+      "include 'js', 'jvm', 'nested', 'nested:js'",
+      "project(':nested:js').name = 'nested-js'"
+    ))
+    writer.writeBuild(Seq(
+      Fragments.applyScalaJsPlugin,
+      Fragments.scalaVersion(org.podval.tools.build.ScalaBinaryVersion.Scala3WithScala3Library.scalaVersionDefault)
+    ))
+    Seq("js", "jvm", "nested", "nested/js").foreach: directory =>
+      org.podval.tools.util.Files.write(File(testProject.projectDir, s"$directory/build.gradle"), Seq.empty)
+    val output = testProject.buildWithoutConfigurationCache("--info", ":js:help")
+    output should include("using Scala backend Scala.js")
+
   private def mixedProject(
     caseName: String,
     includes: Seq[String],
