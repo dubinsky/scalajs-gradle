@@ -42,7 +42,7 @@ final class TestResultProcessorEx(
     throwable: Throwable
   ): Unit = testResultProcessor.failure(
     testId,
-    ExceptionConverter.exceptionConverter(throwable.getClass.getName).toTestFailure(throwable)
+    ExceptionConverter.toTestFailure(throwable)
   )
 
   def output(

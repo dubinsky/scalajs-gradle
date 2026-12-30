@@ -41,10 +41,16 @@ object SbtTestFramework:
         case other: Options => setArgs(other.getArgs)
         case _ => ()
 
-  // A path segment names the artifact when it is the artifact, or the artifact
-  // plus '_' and a Scala or backend suffix, or the artifact plus '-' and a version.
+  // Match only the archive/entry file name (never ancestor directories) against the artifact:
+  // exact name, artifact + '_' + Scala/backend suffix, or artifact + '-' + version.
   def matchesArtifact(path: String, artifact: String): Boolean =
-    path.split("[/\\\\!]").exists(segment => namesArtifact(stripJar(segment), artifact))
+    val jarPath: String =
+      val bang: Int = path.indexOf("!/")
+      if bang >= 0 then path.substring(0, bang) else path
+    val trimmed: String = jarPath.reverse.dropWhile(c => c == '/' || c == '\\').reverse
+    val sep: Int = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+    val fileName: String = if sep >= 0 then trimmed.substring(sep + 1) else trimmed
+    namesArtifact(stripJar(fileName), artifact)
 
   private def stripJar(segment: String): String =
     if segment.endsWith(".jar") then segment.dropRight(4) else segment

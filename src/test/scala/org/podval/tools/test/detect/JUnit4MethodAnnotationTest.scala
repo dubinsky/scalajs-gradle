@@ -70,6 +70,13 @@ class JUnit4MethodAnnotationTest extends AnyFlatSpec, Matchers:
         |final class RunWithJUnit4Test {
         |  @Test def runWithAndMethod(): Unit = assertTrue(true)
         |}
+        |
+        |@RunWith(classOf[JUnit4])
+        |abstract class BaseRunWithJUnit4Test
+        |
+        |final class InheritedRunWithJUnit4Test extends BaseRunWithJUnit4Test {
+        |  @Test def subMethod(): Unit = assertTrue(true)
+        |}
         |""".stripMargin
     )
 
@@ -81,7 +88,8 @@ class JUnit4MethodAnnotationTest extends AnyFlatSpec, Matchers:
     byClass.keySet shouldBe Set(
       s"${ForClass.testPackage}.PlainJUnit4Test",
       s"${ForClass.testPackage}.ConcreteJUnit4Test",
-      s"${ForClass.testPackage}.RunWithJUnit4Test"
+      s"${ForClass.testPackage}.RunWithJUnit4Test",
+      s"${ForClass.testPackage}.InheritedRunWithJUnit4Test"
     )
     byClass(s"${ForClass.testPackage}.PlainJUnit4Test").getTestsCount shouldBe 1
     byClass(s"${ForClass.testPackage}.PlainJUnit4Test").getFailuresCount shouldBe 0
@@ -89,3 +97,5 @@ class JUnit4MethodAnnotationTest extends AnyFlatSpec, Matchers:
     byClass(s"${ForClass.testPackage}.ConcreteJUnit4Test").getFailuresCount shouldBe 0
     byClass(s"${ForClass.testPackage}.RunWithJUnit4Test").getTestsCount shouldBe 1
     byClass(s"${ForClass.testPackage}.RunWithJUnit4Test").getFailuresCount shouldBe 0
+    byClass(s"${ForClass.testPackage}.InheritedRunWithJUnit4Test").getTestsCount shouldBe 1
+    byClass(s"${ForClass.testPackage}.InheritedRunWithJUnit4Test").getFailuresCount shouldBe 0

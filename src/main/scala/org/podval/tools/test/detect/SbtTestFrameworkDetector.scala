@@ -49,6 +49,12 @@ final class SbtTestFrameworkDetector(
     .filter(_.isInstanceOf[SubclassFingerprintDetector])
     .map   (_.asInstanceOf[SubclassFingerprintDetector])
 
+  lazy val annotatedDetectorsByName: Map[String, FingerprintDetector.Many] =
+    annotatedDetectors.groupBy(_.name).view.mapValues(_.toSet[FingerprintDetector]).toMap
+
+  lazy val subclassDetectorsByName: Map[String, FingerprintDetector.Many] =
+    subclassDetectors.groupBy(_.name).view.mapValues(_.toSet[FingerprintDetector]).toMap
+
   private lazy val classFileFinder: ClassFileFinder =
     output.debug("SbtTestFrameworkDetector", s"detectors: $detectors")
     ClassFileFinder(
@@ -125,12 +131,16 @@ final class SbtTestFrameworkDetector(
 
     bootstrapperDetectors.foreach(_.detect(testClassVisitor))
 
-    testClassVisitor.appendDetectors(testClassVisitor
+    val superTypeDetectors: ClassFileDetectors = testClassVisitor
       .getSuperTypes
       .flatMap(processSuperType)
       .foldLeft(ClassFileDetectors.empty)(_.add(_))
-    )
-    
+
+    // Append supertype detectors before method-level annotations so an inherited class-level
+    // annotation (such as @RunWith) outranks method-level @Test annotations on a subclass.
+    testClassVisitor.appendDetectors(superTypeDetectors)
+    testClassVisitor.appendDetectors(testClassVisitor.getMethodDetectors)
+
     testClassVisitor
   
   private var superTypes: Map[File, ClassFileDetectors] = Map.empty

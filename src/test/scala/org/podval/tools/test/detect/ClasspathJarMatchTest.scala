@@ -30,3 +30,13 @@ class ClasspathJarMatchTest extends AnyFlatSpec, Matchers:
       "file:/repo/scala-library-2.12.21.jar!/scala/App.class",
       "scala-library"
     ) shouldBe true
+
+  "an ancestor directory name" should "not match an unrelated jar" in:
+    SbtTestFramework.matchesArtifact(
+      "/home/user/scala-library/build/libs/unrelated-1.0.jar",
+      "scala-library"
+    ) shouldBe false
+    SbtTestFramework.matchesArtifact(
+      "C:\\workspace\\org.podval.tools.scalajs\\libs\\other-1.0.jar",
+      "org.podval.tools.scalajs"
+    ) shouldBe false

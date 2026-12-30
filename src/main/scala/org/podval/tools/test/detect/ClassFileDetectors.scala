@@ -8,7 +8,7 @@ final class ClassFileDetectors private(private val detectors: List[FingerprintDe
     if detectors.isEmpty
     then List(Set(detector))
     else List(detectors.head ++ Set(detector)) ++ detectors.tail
-  )  
+  )
 
   def append(more: ClassFileDetectors): ClassFileDetectors = ClassFileDetectors(
     detectors ++ more.detectors
@@ -17,9 +17,13 @@ final class ClassFileDetectors private(private val detectors: List[FingerprintDe
   def add(that: ClassFileDetectors): ClassFileDetectors = ClassFileDetectors(
     this.detectors.zipAll(that.detectors, Set.empty, Set.empty).map(_ ++ _)
   )
-  
+
   // Returns detectors closest to the class in the hierarchy.
-  def getApplicable(isModule: Boolean): FingerprintDetector.Many = detectors
-    .map(_.filter(_.isModule == isModule))
+  // For non-module classes, honor SubclassFingerprint.requireNoArgConstructor.
+  def getApplicable(isModule: Boolean, hasPublicNoArgConstructor: Boolean): FingerprintDetector.Many = detectors
+    .map(_.filter(detector =>
+      detector.isModule == isModule &&
+      (isModule || !detector.requireNoArgConstructor || hasPublicNoArgConstructor)
+    ))
     .find(_.nonEmpty)
     .getOrElse(Set.empty)

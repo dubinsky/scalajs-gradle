@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Fix test detection and unify exception conversion: align `FingerprintDetector.hashCode` with `Fingerprints.equal`,
+  enforce `SubclassFingerprint.requireNoArgConstructor` for non-module classes, null-check ASM `interfaces`,
+  keep inherited class-level `@RunWith` above subclass `@Test` methods, pre-index fingerprint detectors by name,
+  match only jar file names in `SbtTestFramework.matchesArtifact`, collapse `test/exception/*` into a single
+  superclass-walking reflection-based `ExceptionConverter` (handling assertion/assumption/opentest4j/MUnit `null`
+  failures properly), and move all 11 test-framework dependencies off `compileOnly` into `versionDefaultOnly`.
 - Fix test event lifecycle, concurrency, non-forking `forkEvery`, and `test-retry` handling: keep dots in
   MUnit/JUnit4 test names intact instead of splitting them into bogus nested suites, forward suite-level
   (`@BeforeClass`/`beforeAll`/`SuiteAborted`) failures, report `SKIPPED` and throwable-less `FAILURE` on nested
