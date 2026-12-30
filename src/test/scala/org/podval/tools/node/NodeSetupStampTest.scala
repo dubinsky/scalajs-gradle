@@ -24,6 +24,10 @@ class NodeSetupStampTest extends AnyFlatSpec, Matchers:
     NodeSetupStamp.lines("20.0.0", List("jsdom", "source-map-support"), Nil, hash) should !==(base)
     NodeSetupStamp.lines("20.0.0", List("jsdom"), List("left-pad"), hash) should !==(base)
     NodeSetupStamp.lines("20.0.0", List("jsdom"), Nil, "def") should !==(base)
+    NodeSetupStamp.lines("20.0.0", List("jsdom"), Nil, hash, Some("lock1")) should !==(base)
+    NodeSetupStamp.lines("20.0.0", List("jsdom"), Nil, hash, Some("lock2")) should !==(
+      NodeSetupStamp.lines("20.0.0", List("jsdom"), Nil, hash, Some("lock1"))
+    )
 
   "matches" should "require the install files and the same lines" in:
     val lines: Seq[String] = NodeSetupStamp.lines("20.0.0", List("jsdom"), Nil, hash)

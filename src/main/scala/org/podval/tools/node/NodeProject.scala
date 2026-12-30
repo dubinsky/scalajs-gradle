@@ -4,7 +4,7 @@ import org.gradle.api.logging.{Logger, Logging}
 import org.gradle.process.ExecSpec
 import org.podval.tools.build.Runner
 import org.podval.tools.util.Files
-import scala.jdk.CollectionConverters.SeqHasAsJava
+import scala.jdk.CollectionConverters.{MapHasAsScala, SeqHasAsJava}
 import java.io.File
 import java.nio.file.Files as JFiles
 
@@ -22,7 +22,11 @@ object NodeProject:
 
   private def npmInstall(save: String, modules: List[String]): List[String] =
     List("install", s"--save-$save", "--save-exact", "--include=dev") ++ modules
-  
+
+  // Windows processes often inherit "Path" rather than "PATH"; updating the existing key avoids duplicates.
+  private[node] def pathKey(environment: Map[String, ?]): String =
+    environment.keys.find(_.equalsIgnoreCase("PATH")).getOrElse("PATH")
+
 final class NodeProject(
   val node: Node,
   root: File,
@@ -31,11 +35,6 @@ final class NodeProject(
   override def toString: String = s"Node project in $root with $node"
   private def nodeModules: File = File(root, "node_modules")
   private def nodePathEnvironmentVariable: (String, String) = "NODE_PATH" -> nodeModules.getAbsolutePath
-  private def pathEnvironmentVariable: (String, String) =
-    val prefix: String = node.bin.getAbsolutePath
-    val current: String = System.getenv("PATH")
-    val value: String = if current == null then prefix else s"$prefix${File.pathSeparator}$current"
-    "PATH" -> value
   def nodeEnv: Seq[(String, String)] = Seq(nodePathEnvironmentVariable)
 
   def setUp(installModules: List[String], devModules: List[String], stampFile: File): Unit =
@@ -89,16 +88,19 @@ final class NodeProject(
     devModules: List[String],
     packageJson: File
   ): Seq[String] =
+    val packageLock: File = File(root, "package-lock.json")
+    val packageLockSha256: Option[String] =
+      Option.when(packageLock.isFile)(NodeSetupStamp.sha256(Files.readBytes(packageLock)))
     NodeSetupStamp.lines(
       nodeVersion = node.version.toString,
       modules = installModules,
       devModules = devModules,
-      packageJsonSha256 = NodeSetupStamp.sha256(Files.readBytes(packageJson))
+      packageJsonSha256 = NodeSetupStamp.sha256(Files.readBytes(packageJson)),
+      packageLockSha256 = packageLockSha256
     )
 
   def node(arguments: List[String], log: Boolean): Unit = run(
     command = node.node,
-    environment = Seq(nodePathEnvironmentVariable, pathEnvironmentVariable),
     cwd = Some(root),
     arguments,
     log
@@ -106,7 +108,6 @@ final class NodeProject(
 
   def npm(arguments: List[String], log: Boolean): Unit = run(
     command = node.npm,
-    environment = Seq(nodePathEnvironmentVariable, pathEnvironmentVariable),
     // in local mode, npm puts packages into node_modules under the current working directory
     cwd = Some(root),
     arguments,
@@ -115,12 +116,17 @@ final class NodeProject(
 
   private def run(
     command: File,
-    environment: Seq[(String, String)],
     cwd: Option[File],
     arguments: List[String],
     log: Boolean
   ): Unit = runner.exec(log, (execSpec: ExecSpec) =>
     execSpec.setCommandLine((List(command.getAbsolutePath) ++ arguments).asJava)
-    environment.foreach((name, value) => execSpec.environment(name, value))
+    execSpec.environment(nodePathEnvironmentVariable._1, nodePathEnvironmentVariable._2)
+    val existingEnv: Map[String, Object] = execSpec.getEnvironment.asScala.toMap
+    val key: String = NodeProject.pathKey(existingEnv)
+    val prefix: String = node.bin.getAbsolutePath
+    val current: Option[String] = existingEnv.get(key).map(_.toString).filter(_.nonEmpty)
+    val updatedPath: String = current.fold(prefix)(cur => s"$prefix${File.pathSeparator}$cur")
+    execSpec.environment(key, updatedPath)
     cwd.foreach(execSpec.setWorkingDir)
   )

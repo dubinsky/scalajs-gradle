@@ -1,12 +1,12 @@
 package org.podval.tools.node
 
-import org.gradle.api.Project
-import org.gradle.api.execution.TaskExecutionGraph
-import org.gradle.api.provider.{ListProperty, Property}
+import org.gradle.api.{Project, Transformer}
+import org.gradle.api.file.{Directory, RegularFile}
+import org.gradle.api.provider.{ListProperty, Property, Provider}
 import org.gradle.api.tasks.TaskProvider
 import org.podval.tools.build.Version
 import org.podval.tools.util.{Extensions, Projects, Tasks}
-import scala.jdk.CollectionConverters.{IterableHasAsScala, SeqHasAsJava}
+import scala.jdk.CollectionConverters.SeqHasAsJava
 import java.io.File
 import javax.inject.Inject
 
@@ -14,6 +14,34 @@ object NodeExtension:
   def create(project: Project): NodeExtension = Extensions.create(project, "node", classOf[NodeExtension])
 
   private def nodeProjectRoot(project: Project): File = Projects.projectDir(project)
+
+  // Named Transformers so Gradle's configuration cache can reload lazy provider chains on reuse.
+  private object VersionExtractor extends Transformer[Provider[String], NodeSetupTask]:
+    override def transform(setup: NodeSetupTask): Provider[String] = setup.getVersion
+
+  private object ClassifierExtractor extends Transformer[Provider[String], NodeSetupTask]:
+    override def transform(setup: NodeSetupTask): Provider[String] = setup.getNodeClassifier
+
+  private object InstallRootExtractor extends Transformer[Provider[Directory], NodeSetupTask]:
+    override def transform(setup: NodeSetupTask): Provider[Directory] = setup.getInstallRoot
+
+  private object SystemNodeExtractor extends Transformer[Provider[RegularFile], NodeSetupTask]:
+    override def transform(setup: NodeSetupTask): Provider[RegularFile] = setup.getSystemNode
+
+  private object SystemNpmExtractor extends Transformer[Provider[RegularFile], NodeSetupTask]:
+    override def transform(setup: NodeSetupTask): Provider[RegularFile] = setup.getSystemNpm
+
+  private final class InstallRootFileTransformer(
+    gradleUserHomeDir: File,
+    classifier: Option[String]
+  ) extends Transformer[File, String]:
+    override def transform(rawVersion: String): File =
+      val effective: Version = Option(rawVersion)
+        .map(_.trim)
+        .filter(_.nonEmpty)
+        .map(Version(_))
+        .getOrElse(NodeInstaller.versionDefault)
+      NodeInstaller.installationRootFor(gradleUserHomeDir, effective, classifier)
 
 // Note: Gradle extensions must be abstract.
 abstract class NodeExtension @Inject(project: Project):
@@ -35,20 +63,38 @@ abstract class NodeExtension @Inject(project: Project):
 
   private val gradleUserHomeDir: File = Projects.gradleUserHomeDir(project)
   private val nodeProjectRoot: File = NodeExtension.nodeProjectRoot(project)
+  private lazy val platform: NodePlatform = NodeInstaller.detectPlatform(project.getProviders)
 
   project.getTasks.withType(classOf[NodeProjectTask]).configureEach: (task: NodeProjectTask) =>
-    if task.getName != setup.getName then task.dependsOn(setup)
     task.getGradleUserHomeDir.convention(gradleUserHomeDir)
-    task.getVersion.convention(getVersion)
     task.getNodeProjectRoot.convention(nodeProjectRoot)
-    NodeInstaller.prepare(project.getProviders)
-    // FreeBSD has no distribution classifier. PATH node is resolved later if a download is not required.
-    if NodeInstaller.distributionSupported then
-      NodeInstaller.classifier.foreach(task.getNodeClassifier.set)
     task match
       case setupTask: NodeSetupTask =>
+        // The extension properties are the convention. A value set on the task wins.
+        setupTask.getVersion.convention(getVersion)
+        setupTask.getModules.convention(getModules)
+        setupTask.getDevModules.convention(getDevModules)
         setupTask.getSetupStamp.set(project.getLayout.getBuildDirectory.file("node/setup.stamp"))
-      case _ => ()
+        val detected: NodePlatform = platform
+        // FreeBSD has no distribution classifier. PATH node is resolved later if a download is not required.
+        detected.classifier.foreach(setupTask.getNodeClassifier.set)
+        detected.pathNode.foreach { (node, npm) =>
+          setupTask.getSystemNode.set(node)
+          setupTask.getSystemNpm.set(npm)
+        }
+        if detected.distributionSupported then
+          setupTask.getInstallRoot.fileProvider(
+            setupTask.getVersion
+              .orElse("")
+              .map(NodeExtension.InstallRootFileTransformer(gradleUserHomeDir, detected.classifier))
+          )
+      case _ =>
+        task.dependsOn(setup)
+        task.getVersion.convention(setup.flatMap(NodeExtension.VersionExtractor))
+        task.getNodeClassifier.convention(setup.flatMap(NodeExtension.ClassifierExtractor))
+        task.getInstallRoot.convention(setup.flatMap(NodeExtension.InstallRootExtractor))
+        task.getSystemNode.convention(setup.flatMap(NodeExtension.SystemNodeExtractor))
+        task.getSystemNpm.convention(setup.flatMap(NodeExtension.SystemNpmExtractor))
 
   // Add the utility tasks.
   private def register[T <: NodeTask](
@@ -64,33 +110,3 @@ abstract class NodeExtension @Inject(project: Project):
     )
   register("node", classOf[NodeTask.NodeRunTask])
   register("npm" , classOf[NodeTask.NpmRunTask ])
-
-  // The extension properties are the convention. A value set on the task wins.
-  setup.configure((task: NodeSetupTask) => task.getModules.convention(getModules))
-  setup.configure: (task: NodeSetupTask) =>
-    task.getDevModules.convention(getDevModules)
-
-  // After every configure action, including `nodeSetup { version = "..." }`.
-  // The task action still does not use the project.
-  project.getGradle.getTaskGraph.whenReady((graph: TaskExecutionGraph) =>
-    val tasks = graph.getAllTasks.asScala.filter(task => task.getProject eq project)
-    tasks
-      .find(_.getName == "nodeSetup")
-      .foreach(task =>
-        val setupTask: NodeSetupTask = task.asInstanceOf[NodeSetupTask]
-        NodeInstaller.wireDistribution(
-          project,
-          Version(setupTask.getVersion),
-          setupTask.getInstallRoot,
-          setupTask.getSystemNode,
-          setupTask.getSystemNpm
-        )
-      )
-    // Copy argument text into a field the configuration cache restores. The Property is rebuilt from it.
-    tasks
-      .filter(_.isInstanceOf[NodeTask])
-      .foreach(task =>
-        val nodeTask: NodeTask = task.asInstanceOf[NodeTask]
-        nodeTask.rememberArguments(nodeTask.getArguments.get)
-      )
-  )

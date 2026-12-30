@@ -54,7 +54,8 @@ object Version:
 
     final override def hashCode: Int = toString.hashCode
 
-  def apply(property: Property[String]): Option[Version] = Option(property.getOrNull).map(apply)
+  def apply(property: Property[String]): Option[Version] =
+    Option(property.getOrNull).map(_.trim).filter(_.nonEmpty).map(apply)
   
   def apply(string: String): Version = new Version(string.split("\\."))
 

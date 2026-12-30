@@ -62,3 +62,12 @@ class PathLookupTest extends AnyFlatSpec, Matchers:
 
     PathLookup.find("node.exe", bin.getAbsolutePath, windows = true).map(_.getAbsolutePath) shouldBe
       Some(node.getAbsolutePath)
+
+  it should "strip surrounding quotes on Windows PATH entries" in:
+    val bin: File = JFiles.createTempDirectory("windows-quoted-node-path").toFile
+    val node: File = File(bin, "node.exe")
+    Files.write(node, "node")
+
+    val quoted: String = s"\"${bin.getAbsolutePath}\""
+    PathLookup.find("node.exe", quoted, windows = true).map(_.getAbsolutePath) shouldBe
+      Some(node.getAbsolutePath)

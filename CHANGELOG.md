@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Conduct Node.js `version`, `installRoot`, `systemNode`, and `systemNpm` lazily from `nodeSetup` to downstream
+  `NodeProjectTask`s (removing `taskGraph.whenReady`, caching platform detection once per project, and converting
+  `NodeTask.getArguments` to a managed Gradle property with quoted argument support); treat blank `node.version` as
+  unset; restore the `bin/npx` symlink on Unix; require `canExecute` on Unix and strip quotes on Windows `PATH`
+  entries; preserve case-insensitive `Path`/`PATH` keys on Windows; support `x86`/`arm64` arch names; hash
+  `package-lock.json` in `NodeSetupStamp`.
 - Fix test filter wildcard matching: match leading-wildcard class patterns (`*IntegTest`, `*.SomeClass`,
   `org.foo.*FooTest*`, `excludeTestsMatching '*SlowTest'`) against the actual class name instead of matching
   every class, treat mid-pattern method wildcards (`foo*bar`) and `**` as suite matches instead of literal test

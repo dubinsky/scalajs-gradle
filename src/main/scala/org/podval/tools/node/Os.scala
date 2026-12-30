@@ -1,46 +1,32 @@
 package org.podval.tools.node
 
-trait Os derives CanEqual:
-  def hasUname: Boolean = false
-  def libraryExtension: String = "so"
-  def is(name: String): Boolean
+enum Os(val hasUname: Boolean = false) derives CanEqual:
+  case Android extends Os()
+  case Linux   extends Os(hasUname = true)
+  case Mac     extends Os()
+  case Windows extends Os()
+  case Aix     extends Os()
+  case FreeBSD extends Os()
+  case SunOS   extends Os()
+
+  def is(name: String): Boolean = this match
+    case Android | Linux => false
+    case Mac     => name.startsWith("Mac")
+    case Windows => name.startsWith("Win")
+    case Aix     => name.startsWith("AIX") || name.startsWith("Aix")
+    case FreeBSD => name.startsWith("Free")
+    case SunOS   => name.startsWith("Sun")
 
 object Os:
   private def isLinux(name: String): Boolean = name.startsWith("Lin")
 
-  // Android and Linux share the "Linux" os.name. `from` takes the vendor so a configuration-time
-  // caller can pass ProviderFactory.systemProperty instead of System.getProperty.
-  case object Android extends Os:
-    override def is(name: String): Boolean = false
-
-  case object Linux extends Os:
-    override def is(name: String): Boolean = false
-    override def hasUname: Boolean = true
-
-  case object Mac extends Os:
-    override def is(name: String): Boolean = name.startsWith("Mac")
-    override def libraryExtension: String = "dylib"
-
-  case object Windows extends Os:
-    override def is(name: String): Boolean = name.startsWith("Win")
-    override def libraryExtension: String = "dll"
-
-  case object Aix extends Os:
-    override def is(name: String): Boolean = name.startsWith("AIX") || name.startsWith("Aix")
-
-  case object FreeBSD extends Os:
-    override def is(name: String): Boolean = name.startsWith("Free")
-
-  case object SunOS extends Os:
-    override def is(name: String): Boolean = name.startsWith("Sun")
-
-  val values: Seq[Os] = Seq(Android, Linux, Mac, Windows, Aix, FreeBSD, SunOS)
-  
   def get: Os = from(
     System.getProperty("os.name"),
     System.getProperty("java.specification.vendor")
   )
 
+  // Android and Linux share the "Linux" os.name. `from` takes the vendor so a configuration-time
+  // caller can pass ProviderFactory.systemProperty instead of System.getProperty.
   def from(osName: String, vendor: String): Os =
     if osName == null then throw IllegalArgumentException("Unsupported Operating System: null")
     else if isLinux(osName) then

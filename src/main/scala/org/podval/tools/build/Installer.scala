@@ -53,10 +53,14 @@ trait Installer[T] extends Dependency:
   final def getInstalled(
     version: Option[Version],
     gradleUserHomeDir: File,
+    installRoot: Option[File] = None,
+    systemNode: Option[T] = None,
     output: Output
   ): T = get(
     version = version,
     gradleUserHomeDir = gradleUserHomeDir,
+    installRoot = installRoot,
+    systemNode = systemNode,
     output = output,
     ifDoesNotExist = (dependencyWithVersion, _) => output.abort(s"Needed dependency does not exist: $dependencyWithVersion")
   )
