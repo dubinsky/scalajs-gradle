@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Fix a Gradle daemon memory leak: store the Scala.js consumer `jsEnv` registry as a project
+  extension so it is collected with the project, instead of a static `WeakHashMap` whose values
+  retained their `Project` keys.
 - Fix test detection and unify exception conversion: align `FingerprintDetector.hashCode` with `Fingerprints.equal`,
   enforce `SubclassFingerprint.requireNoArgConstructor` for non-module classes, null-check ASM `interfaces`,
   keep inherited class-level `@RunWith` above subclass `@Test` methods, pre-index fingerprint detectors by name,

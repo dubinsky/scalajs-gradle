@@ -5,9 +5,8 @@ import org.gradle.api.file.{DirectoryProperty, RegularFileProperty}
 import org.gradle.api.provider.{ListProperty, MapProperty, Property, Provider}
 import org.gradle.api.tasks.{CacheableTask, Input, Internal, Nested, OutputDirectory, OutputFile}
 import org.podval.tools.nonjvm.{LinkTask, TaskOption}
-import org.podval.tools.util.Tasks
+import org.podval.tools.util.{Extensions, Tasks}
 import java.io.File
-import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
 import scala.jdk.CollectionConverters.{MapHasAsScala, SeqHasAsJava, SetHasAsScala}
 
@@ -91,9 +90,12 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
   )
 
 object ScalaJSLinkTask:
-  // Per-project registry of link task name -> consumer jsEnv MapProperty, kept off project.ext so
-  // run/test tasks can register and unregister lazily without calling TaskProvider.configure inside
-  // another task's configure action.
+  // Per-project registry of link task name -> consumer jsEnv MapProperty, stored as a project
+  // extension so its lifetime ends with the project. Kept off project.ext so run/test tasks can
+  // register and unregister lazily without calling TaskProvider.configure inside another task's
+  // configure action.
+  private val consumerRegistryName: String = "org.podval.tools.scalajs.consumerJsEnvs"
+
   private final class ConsumerRegistry(project: Project):
     private val byLinkTask = new ConcurrentHashMap[String, MapProperty[String, String]]
     private val byLinkProviders = new ConcurrentHashMap[String, ConcurrentHashMap[String, Provider[String]]]
@@ -121,13 +123,12 @@ object ScalaJSLinkTask:
       if entries != null then
         entries.forEach((path, jsEnv) => mapProperty.put(path, jsEnv))
 
-  private val consumerRegistries = new WeakHashMap[Project, ConsumerRegistry]
-
   private def consumerRegistry(project: Project): ConsumerRegistry =
-    consumerRegistries.synchronized:
-      Option(consumerRegistries.get(project)).getOrElse:
+    Option(project.getExtensions.findByName(consumerRegistryName)) match
+      case Some(existing) => existing.asInstanceOf[ConsumerRegistry]
+      case None =>
         val created = new ConsumerRegistry(project)
-        consumerRegistries.put(project, created)
+        Extensions.add(project, consumerRegistryName, created)
         created
 
   private[scalajs] def attachConsumerJsEnv(
