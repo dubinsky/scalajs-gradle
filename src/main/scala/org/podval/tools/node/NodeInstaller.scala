@@ -1,80 +1,66 @@
 package org.podval.tools.node
 
-import org.gradle.api.Project
-import org.gradle.api.file.{DirectoryProperty, RegularFileProperty}
 import org.gradle.api.provider.ProviderFactory
 import org.gradle.process.ExecSpec
 import org.podval.tools.build.{Installer, Version}
-import org.podval.tools.util.{Projects, Strings}
+import org.podval.tools.util.{Files as PFiles, Strings}
 import java.io.File
 import java.nio.file.{Files, Path, Paths}
 
+final case class NodePlatform(
+  os: Os,
+  classifier: Option[String],
+  pathNode: Option[(File, File)]
+):
+  def distributionSupported: Boolean = os != Os.FreeBSD
+
 // Describes Node distribution's packaging and structure.
 object NodeInstaller extends Installer[Node]:
-  // Filled by prepare() from ProviderFactory so configuration does not call System.getProperty or `uname`.
-  @volatile private var preparedOs: Option[Os] = None
-  @volatile private var preparedArch: Option[String] = None
-  // Set from the task at execution. The configuration cache does not restore the fields above.
-  private var rememberedClassifier: Option[String] = None
+  // Set from the task at execution. The configuration cache does not restore configuration-time state.
+  @volatile private var rememberedClassifier: Option[String] = None
   private var computedClassifier: Option[String] = None
 
-  private def os: Os = preparedOs.getOrElse(Os.get)
+  private def os: Os = Os.get
 
   private def isWindows: Boolean = os == Os.Windows
 
-  // Os, architecture, and PATH are configuration inputs when nodeSetup is realized.
-  def prepare(providers: ProviderFactory): Unit = synchronized {
-    // Read on every configuration so the configuration cache fingerprints the values.
-    // The first result is kept for the daemon; the machine does not change arch mid-build.
+  // Read OS, architecture, and PATH once per project through ProviderFactory so the configuration
+  // cache fingerprints them and downstream tasks do not fork `uname -m` repeatedly.
+  def detectPlatform(providers: ProviderFactory): NodePlatform =
     val resolved: Os = Os.from(
       providers.systemProperty("os.name").getOrNull,
       providers.systemProperty("java.specification.vendor").getOrNull
     )
-    val arch: String =
-      if resolved.hasUname then
-        providers.exec((spec: ExecSpec) =>
-          spec.setCommandLine(java.util.List.of("uname", "-m"))
-          ()
-        ).getStandardOutput.getAsText.get.trim
-      else providers.systemProperty("os.arch").getOrNull
-    if preparedOs.isEmpty then
-      preparedOs = Some(resolved)
-      preparedArch = Some(arch)
-  }
-
-  // An explicit version is installed even when node is on PATH.
-  // An unset version uses PATH node when present without downloading a distribution.
-  // FreeBSD has no nodejs.org distribution. PATH node is enough when the version is unset.
-  def wireDistribution(
-    project: Project,
-    version: Option[Version],
-    installRoot: DirectoryProperty,
-    systemNode: RegularFileProperty,
-    systemNpm: RegularFileProperty
-  ): Unit =
-    val providers: ProviderFactory = project.getProviders
-    prepare(providers)
-    val pathNode: Option[(File, File)] = systemNodeOnPath(providers)
-    pathNode.foreach { (node, npm) =>
-      systemNode.set(node)
-      systemNpm.set(npm)
-    }
-    if !distributionSupported then
-      requirePathNode(version, pathNode.isDefined)
-    else if version.isDefined || pathNode.isEmpty then
-      val effective: Version = version.getOrElse(versionDefault)
-      installRoot.set(installationRoot(Projects.gradleUserHomeDir(project), effective))
-
-  def rememberClassifier(value: String): Unit = synchronized {
-    rememberedClassifier = Some(value)
-  }
-
-  private def systemNodeOnPath(providers: ProviderFactory): Option[(File, File)] =
+    val distributionSupported: Boolean = resolved != Os.FreeBSD
+    val detectedClassifier: Option[String] =
+      if !distributionSupported then None
+      else
+        val arch: String =
+          if resolved.hasUname then
+            providers.exec((spec: ExecSpec) =>
+              spec.setCommandLine(java.util.List.of("uname", "-m"))
+              ()
+            ).getStandardOutput.getAsText.get.trim
+          else providers.systemProperty("os.arch").getOrNull
+        Some(classifierFor(resolved, arch))
     val path: String = Option(providers.environmentVariable("PATH").getOrNull).getOrElse("")
-    nodeOnPath(path)
+    val pathNode: Option[(File, File)] = nodeOnPath(path, windows = resolved == Os.Windows)
+    NodePlatform(
+      os = resolved,
+      classifier = detectedClassifier,
+      pathNode = pathNode
+    )
 
-  private def nodeOnPath(path: String): Option[(File, File)] =
-    val windows: Boolean = isWindows
+  def rememberClassifier(value: String): Unit =
+    rememberedClassifier = Some(value)
+
+  def installationRootFor(gradleUserHomeDir: File, version: Version, classifier: Option[String]): File =
+    val suffix: String = Strings.prefix("-", classifier)
+    val dirName: String = s"$artifact-$version$suffix"
+    val subDir: String = s"$artifact-v$version$suffix"
+    PFiles.file(gradleUserHomeDir, cacheDirectory, dirName, subDir)
+
+  private def nodeOnPath(path: String, windows: Boolean): Option[(File, File)] =
     for
       node <- PathLookup.find(PathLookup.nodeCommand(windows), path, windows = windows)
       npm <- PathLookup.find(PathLookup.npmCommand(windows), path, windows = windows)
@@ -100,15 +86,13 @@ object NodeInstaller extends Installer[Node]:
 
   // rememberedClassifier wins after a configuration-cache restore. computedClassifier is this JVM's fallback.
   // FreeBSD throws: nodejs.org does not publish that distribution.
-  override def classifier: Option[String] = synchronized {
-    rememberedClassifier.orElse {
-      computedClassifier.orElse {
-        val computed: Option[String] = Some(computeClassifier())
-        computedClassifier = computed
-        computed
-      }
-    }
-  }
+  override def classifier: Option[String] =
+    rememberedClassifier.orElse:
+      synchronized:
+        computedClassifier.orElse:
+          val computed: Option[String] = Some(computeClassifier())
+          computedClassifier = computed
+          computed
 
   private[node] def distributionSupported: Boolean = os != Os.FreeBSD
 
@@ -120,10 +104,8 @@ object NodeInstaller extends Installer[Node]:
     "Node.js does not publish a FreeBSD distribution. Install Node.js so that node and npm are on PATH, and leave the Node version unset."
 
   private def computeClassifier(): String =
-    // prepare() supplies the architecture from ProviderFactory. This fallback is execution-only.
-    val arch: String = preparedArch.getOrElse(
+    val arch: String =
       if os.hasUname then Exec(Seq("uname", "-m")) else System.getProperty("os.arch")
-    )
     classifierFor(os, arch)
 
   // Gradle Node plugin's code claims that Java returns "arm" on all ARM variants.
@@ -141,10 +123,12 @@ object NodeInstaller extends Installer[Node]:
       case "x86_64"  => "x64"
       case "amd64"   => "x64"
       case "aarch64" => "arm64"
+      case "arm64"   => "arm64"
       case "ppc64"   => "ppc64"
       case "ppc64le" => "ppc64le"
       case "s390x"   => "s390x"
       case "i686"    => "x86"
+      case "x86"     => "x86"
       case "nacl"    => "x86"
       case "arm"     => "armv7l"
       case "armv6l"  => "armv6l"
@@ -170,15 +154,17 @@ object NodeInstaller extends Installer[Node]:
     node.node.exists && node.npm.exists
 
   override def fixup(node: Node): Unit = if !isWindows then
-    val npm: Path = node.npm.toPath
-    val deleted: Boolean = Files.deleteIfExists(npm)
-    if deleted then
-      val npmCliJs: String = File(node.root, s"lib/node_modules/npm/bin/npm-cli.js").getAbsolutePath
+    relinkCli(node.npm.toPath, File(node.root, "lib/node_modules/npm/bin/npm-cli.js"))
+    relinkCli(File(node.bin, "npx").toPath, File(node.root, "lib/node_modules/npm/bin/npx-cli.js"))
+
+  private def relinkCli(link: Path, targetFile: File): Unit =
+    if targetFile.isFile then
+      Files.deleteIfExists(link)
       Files.createSymbolicLink(
-        npm,
-        npm.getParent.relativize(Paths.get(npmCliJs))
+        link,
+        link.getParent.relativize(Paths.get(targetFile.getAbsolutePath))
       )
 
   override def fromOs: Option[Node] =
     val path: String = Option(System.getenv("PATH")).getOrElse("")
-    nodeOnPath(path).map((node, npm) => Node(node, npm))
+    nodeOnPath(path, windows = isWindows).map((node, npm) => Node(node, npm))
