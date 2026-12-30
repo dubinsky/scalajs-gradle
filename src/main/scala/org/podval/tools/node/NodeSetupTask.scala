@@ -35,7 +35,7 @@ abstract class NodeSetupTask extends DefaultTask with NodeProjectTask:
         version = version,
         gradleUserHomeDir = getGradleUserHomeDir.get,
         installRoot = installRootOption,
-        systemNode = systemNode,
+        systemInstallation = systemNode,
         archiveOperations = getArchiveOperations,
         fileSystemOperations = getFileSystemOperations,
         output = output
