@@ -33,22 +33,18 @@ class TestExecuter(
   testFilter,
   runOnCallerThread = testsCanNotBeForked
 ):
-  override def execute(
-    testExecutionSpec: JvmTestExecutionSpec,
+  override protected def wrapTestResultProcessor(
     testResultProcessor: TestResultProcessor
-  ): Unit =
+  ): TestResultProcessor =
     // Deeper down, TestMainAction wraps testResultProcessorEffective in AttachParentTestResultProcessor.
-    val testResultProcessorEffective: TestResultProcessor =
-      FixRootTestSuiteOutputTestResultProcessor(
-        SourceMappingTestResultProcessor(
-          TracingTestResultProcessor(
-            testResultProcessor
-          ),
-          sourceMapper
-        )
+    FixRootTestSuiteOutputTestResultProcessor(
+      SourceMappingTestResultProcessor(
+        TracingTestResultProcessor(
+          testResultProcessor
+        ),
+        sourceMapper
       )
-
-    super.execute(testExecutionSpec, testResultProcessorEffective)
+    )
 
   override protected def createTestDefinitionProcessor(
     workerLeaseService: WorkerLeaseService,

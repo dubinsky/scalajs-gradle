@@ -1,12 +1,10 @@
 package org.podval.tools.test.run
 
-import org.gradle.api.internal.tasks.testing.{TestDefinition, TestDefinitionProcessor, TestResultProcessor}
+import org.gradle.api.internal.tasks.testing.TestDefinition
 
-class ReadTestDefinitionProcessor[D <: TestDefinition](delegate: RunTestDefinitionProcessor[D]) extends TestDefinitionProcessor[D]:
-  override def startProcessing(testResultProcessor: TestResultProcessor): Unit = delegate.startProcessing(testResultProcessor)
-  override def stopNow(): Unit = delegate.stopNow()
-  override def stop(): Unit = delegate.stop()
-
-  override def processTestDefinition(testDefinition: D): Unit = delegate.processTestDefinition(
+class ReadTestDefinitionProcessor[D <: TestDefinition](
+  delegate: RunTestDefinitionProcessor[D]
+) extends DelegatingTestDefinitionProcessor[D](delegate):
+  override def processTestDefinition(testDefinition: D): Unit = super.processTestDefinition(
     TestClassRun.read(testDefinition.getId).asInstanceOf[D]
   )

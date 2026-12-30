@@ -83,8 +83,11 @@ open class DefaultTestExecuter(
         testExecutionSpec.getForkEvery
       )
 
+    // Non-forking execution runs on the caller thread with one worker id (0);
+    // do not wrap it in RestartEveryNTestDefinitionProcessor, which would restart the
+    // non-forking processor and duplicate CompositeId(0, 1..N) when forkEvery > 0.
     val executionProcessor: TestDefinitionProcessor[TestDefinition] =
-      if runOnCallerThread then reforkingProcessorFactory.create()
+      if runOnCallerThread then forkingProcessorFactory.create()
       else MaxNParallelTestDefinitionProcessor(getMaxParallelForks(testExecutionSpec), reforkingProcessorFactory, actorFactory)
 
     val processor: TestDefinitionProcessor[TestDefinition] =
@@ -122,12 +125,16 @@ open class DefaultTestExecuter(
     //
     // This would cause any test that had been skipped to be executed multiple times. This could sometimes cause real failures.
     // To work around this, we shield the test retry result processor from seeing test assumption failures.
-    val testResultProcessorEffective: TestResultProcessor = if testResultProcessor == null then null else
+    // Apply shielding before subclass wrappers (FixRoot / SourceMapping / Tracing) hide the class name.
+    val shielded: TestResultProcessor = if testResultProcessor == null then null else
       // KMP calls this code with a delegating test result processor that does not return sensible Class objects
       val canonicalName: String = testResultProcessor.getClass.getCanonicalName
       if canonicalName != null && canonicalName.endsWith("org.gradle.testretry.internal.executer.RetryTestResultProcessor")
       then TestRetryShieldingTestResultProcessor(testResultProcessor)
       else testResultProcessor
+
+    val testResultProcessorEffective: TestResultProcessor =
+      if shielded == null then null else wrapTestResultProcessor(shielded)
 
     TestMainAction(
       detector,
@@ -138,6 +145,9 @@ open class DefaultTestExecuter(
       testExecutionSpec.getPath,
       "Gradle Test Run " + testExecutionSpec.getIdentityPath
     ).run()
+
+  protected def wrapTestResultProcessor(testResultProcessor: TestResultProcessor): TestResultProcessor =
+    testResultProcessor
 
   protected def createTestDefinitionProcessor(
     workerLeaseService: WorkerLeaseService,

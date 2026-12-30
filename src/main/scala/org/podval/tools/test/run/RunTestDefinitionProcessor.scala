@@ -8,6 +8,7 @@ import org.gradle.internal.time.Clock
 import org.podval.tools.build.{Output, TestFramework}
 import org.podval.tools.util.Scala212Collections.{arrayAppend, arrayConcat, arrayFind, arrayForEach}
 import sbt.testing.{Runner, Task, TaskDef}
+import scala.util.control.NonFatal
 
 object RunTestDefinitionProcessor:
   val rootTestSuiteIdPlaceholder: CompositeId = CompositeId(0L, 0L)
@@ -53,15 +54,21 @@ final class RunTestDefinitionProcessor[D <: TestDefinition](
       val current: Array[(String, Runner)] = runners
       runners = Array.empty
       current
+    var firstFailure: Throwable = null
     arrayForEach(toStop, (entry: (String, Runner)) =>
-      val summary: String = entry._2.done
-      if !summary.isBlank then testResultProcessor.output(
-        testId = RunTestDefinitionProcessor.rootTestSuiteIdPlaceholder,
-        annotation = "test framework summary",
-        logLevel = LogLevel.INFO,
-        message = s"[${entry._1}]\n$summary"
-      )
+      try
+        val summary: String = entry._2.done
+        if summary != null && !summary.isBlank then testResultProcessor.output(
+          testId = RunTestDefinitionProcessor.rootTestSuiteIdPlaceholder,
+          annotation = "test framework summary",
+          logLevel = LogLevel.INFO,
+          message = s"[${entry._1}]\n$summary"
+        )
+      catch case NonFatal(throwable) =>
+        if firstFailure == null then firstFailure = throwable
+        else firstFailure.addSuppressed(throwable)
     )
+    if firstFailure != null then throw firstFailure
 
   @volatile private var stoppedNow: Boolean = false
 
