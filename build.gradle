@@ -52,19 +52,6 @@ dependencies {
   compileOnly "org.scala-native:tools_native0.5_3:$version_scalanative"
   compileOnly "org.scala-native:test-runner_3:$version_scalanative"
 
-  // test frameworks
-  compileOnly "junit:junit:$version_junit"
-  compileOnly "org.wvlet.airframe:airspec_3:$version_framework_airspec"
-  compileOnly "qa.hedgehog:hedgehog-sbt_3:$version_framework_hedgehog"
-  compileOnly "org.scalameta:munit_3:$version_framework_munit"
-  compileOnly "org.scalacheck:scalacheck_3:$version_framework_scalacheck"
-  compileOnly "com.github.scalaprops:scalaprops_3:$version_framework_scalaprops"
-  compileOnly "org.scalatest:scalatest_3:$version_framework_scalatest"
-  compileOnly "org.specs2:specs2-core_3:$version_framework_specs2"
-  compileOnly "com.lihaoyi:utest_3:$version_framework_utest"
-  compileOnly "org.typelevel:weaver-cats_3:$version_framework_weaver_test"
-  compileOnly "dev.zio:zio-test-sbt_3:$version_framework_ziotest"
-
   // test framework used to test this project
   testImplementation "org.scalatest:scalatest_3:$version_framework_scalatest"
   // LinkerSettings calls StandardConfig.isValidJSHeader in-process.
@@ -87,6 +74,7 @@ versionDefaultOnly('junitInterfaceDefault')
 versionDefaultOnly('specs2Scala2Default')
 versionDefaultOnly('scala213Default')
 versionDefaultOnly('scala212Default')
+versionDefaultOnly('testFrameworkDefaults')
 
 dependencies {
   scalajsDomDefault "org.scala-js:scalajs-dom_sjs1_3:$version_scalajs_dom"
@@ -94,6 +82,17 @@ dependencies {
   specs2Scala2Default "org.specs2:specs2-core_2.13:$version_framework_specs2_scala2"
   scala213Default "org.scala-lang:scala-library:$version_scala_213"
   scala212Default "org.scala-lang:scala-library:$version_scala_212"
+  testFrameworkDefaults "junit:junit:$version_junit"
+  testFrameworkDefaults "org.wvlet.airframe:airspec_3:$version_framework_airspec"
+  testFrameworkDefaults "qa.hedgehog:hedgehog-sbt_3:$version_framework_hedgehog"
+  testFrameworkDefaults "org.scalameta:munit_3:$version_framework_munit"
+  testFrameworkDefaults "org.scalacheck:scalacheck_3:$version_framework_scalacheck"
+  testFrameworkDefaults "com.github.scalaprops:scalaprops_3:$version_framework_scalaprops"
+  testFrameworkDefaults "org.scalatest:scalatest_3:$version_framework_scalatest"
+  testFrameworkDefaults "org.specs2:specs2-core_3:$version_framework_specs2"
+  testFrameworkDefaults "com.lihaoyi:utest_3:$version_framework_utest"
+  testFrameworkDefaults "org.typelevel:weaver-cats_3:$version_framework_weaver_test"
+  testFrameworkDefaults "dev.zio:zio-test-sbt_3:$version_framework_ziotest"
 }
 
 tasks.named('dependencyUpdates').configure {

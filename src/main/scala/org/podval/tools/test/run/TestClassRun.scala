@@ -72,15 +72,15 @@ object TestClassRun:
       testWildcards = readNames(strings(4)),
       fingerprint =
         if readBoolean(strings(5))
-        then new AnnotatedFingerprint:
-          override val annotationName: String = strings(6)
-          override val isModule: Boolean = readBoolean(strings(7))
-          override def toString: String = s"AnnotatedFingerprint($annotationName, isModule=$isModule)"
-        else new SubclassFingerprint:
-          override val superclassName: String = strings(6)
-          override val isModule: Boolean = readBoolean(strings(7))
-          override val requireNoArgConstructor: Boolean = readBoolean(strings(8))
-          override def toString: String = s"SubclassFingerprint($superclassName, isModule=$isModule, requireNoArgConstructor=$requireNoArgConstructor)"
+        then Fingerprints.annotated(
+          annotationName = strings(6),
+          isModule = readBoolean(strings(7))
+        )
+        else Fingerprints.subclass(
+          superclassName = strings(6),
+          isModule = readBoolean(strings(7)),
+          requireNoArgConstructor = readBoolean(strings(8))
+        )
     )
 
   private def readNames(string: String): Array[String] =

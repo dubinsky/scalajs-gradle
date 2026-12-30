@@ -12,3 +12,4 @@ private final class SubclassFingerprintDetector(
 ):
   override def name: String = fingerprint.superclassName
   override def isModule: Boolean = fingerprint.isModule
+  override def requireNoArgConstructor: Boolean = fingerprint.requireNoArgConstructor

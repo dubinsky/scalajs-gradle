@@ -34,7 +34,8 @@ final class TestClassVisitor private(
   // so if class-file reading fails, the class is ignored.
   private var isAbstract: Boolean = true
   private var isModule: Boolean = false
-  
+  private var hasPublicNoArgConstructor: Boolean = false
+
   private var _className: Option[String] = None
   def classNameInternal: Option[String] = _className
   def className: Option[String] = _className.map(TestClassVisitor.classNameFromInternal)
@@ -54,10 +55,12 @@ final class TestClassVisitor private(
 
   def getDetectors: ClassFileDetectors = detectors
 
+  def getMethodDetectors: ClassFileDetectors = methodDetectors
+
   def getApplicableDetectors: FingerprintDetector.Many =
     if isAbstract
     then Set.empty
-    else detectors.getApplicable(isModule)
+    else detectors.getApplicable(isModule, hasPublicNoArgConstructor)
 
   override def visit(
     version: Int,
@@ -76,24 +79,29 @@ final class TestClassVisitor private(
 
     isAbstract = (access & Opcodes.ACC_ABSTRACT) != 0
 
-    superTypes = Option(superClassName).toSet ++ interfaces.toSet
+    superTypes = Option(superClassName).toSet ++ Option(interfaces).map(_.toSet).getOrElse(Set.empty)
 
     superTypes
       .flatMap((superType: String) =>
-        detect(testFrameworkDetector.subclassDetectors, TestClassVisitor.classNameFromInternal(superType))
+        testFrameworkDetector.subclassDetectorsByName.getOrElse(
+          TestClassVisitor.classNameFromInternal(superType),
+          Set.empty
+        )
       )
       .foreach(addDetector)
 
   override def visitAnnotation(desc: String, visible: Boolean): AnnotationVisitor =
-    detect(testFrameworkDetector.annotatedDetectors, TestClassVisitor.annotationNameFromInternal(desc))
+    testFrameworkDetector.annotatedDetectorsByName
+      .getOrElse(TestClassVisitor.annotationNameFromInternal(desc), Set.empty)
       .foreach(addDetector)
     null
 
-  // Keep method-level annotations one tier below class-level annotations so a class with both
-  // @RunWith and @Test methods selects RunWithFingerprint instead of colliding at the same depth.
+  // Keep method-level annotations below class-level annotations across the hierarchy so a class
+  // with an own or inherited @RunWith selects RunWithFingerprint instead of @Test methods.
   private lazy val methodVisitor: MethodVisitor = new MethodVisitor(Opcodes.ASM9):
     override def visitAnnotation(desc: String, visible: Boolean): AnnotationVisitor =
-      detect(testFrameworkDetector.annotatedDetectors, TestClassVisitor.annotationNameFromInternal(desc))
+      testFrameworkDetector.annotatedDetectorsByName
+        .getOrElse(TestClassVisitor.annotationNameFromInternal(desc), Set.empty)
         .foreach((detector: FingerprintDetector) => methodDetectors = methodDetectors.add(detector))
       null
 
@@ -104,10 +112,6 @@ final class TestClassVisitor private(
     signature: String,
     exceptions: Array[String]
   ): MethodVisitor =
-    if testFrameworkDetector.annotatedDetectors.isEmpty then null else methodVisitor
-
-  override def visitEnd(): Unit =
-    appendDetectors(methodDetectors)
-  
-  private def detect(detectors: Seq[FingerprintDetector], name: String): FingerprintDetector.Many =
-    detectors.toSet.filter(_.name == name)
+    if name == "<init>" && descriptor == "()V" && (access & Opcodes.ACC_PUBLIC) != 0 then
+      hasPublicNoArgConstructor = true
+    if testFrameworkDetector.annotatedDetectorsByName.isEmpty then null else methodVisitor
