@@ -58,9 +58,11 @@ object ScalaCompiles:
           parameters :+ parameter
     }
 
-    scalaCompile
-      .getScalaCompileOptions
-      .setAdditionalParameters(parametersNew.asJava)
+    if parametersNew.length != parameters.length then
+      // Keep a mutable ArrayList so downstream build scripts can still call additionalParameters.add(...) / <<.
+      scalaCompile
+        .getScalaCompileOptions
+        .setAdditionalParameters(new java.util.ArrayList[String](parametersNew.asJava))
 
   private def addScalaCompilerPlugins(scalaCompile: ScalaCompile, configuration: Configuration): Unit =
     // Gradle's ScalaBasePlugin already wires `scalaCompilerPlugins` onto ScalaCompile tasks.

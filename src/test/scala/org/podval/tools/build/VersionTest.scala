@@ -32,6 +32,8 @@ class VersionTest extends AnyFlatSpec, Matchers, TableDrivenPropertyChecks:
     sv1 shouldBe sv2
     sv1.hashCode shouldBe sv2.hashCode
     Set(sv1).contains(sv2) shouldBe true
+    (sv1 == ScalaVersion.Unknown2_13) shouldBe false
+    (ScalaVersion.Unknown2_13 == sv1) shouldBe false
 
   "ScalaDependency.isScalaVersion" should "require a full Scala version for compiler plugins" in :
     val plugin: ScalaDependency = ScalaDependency(

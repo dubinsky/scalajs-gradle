@@ -9,6 +9,7 @@ final class Output(
   val logSource: String
 ) extends Serializable:
   def abort(message: String): Nothing = throw GradleException(annotate("", message))
+  def abort(message: String, cause: Throwable): Nothing = throw GradleException(annotate("", message), cause)
 
   // Output gets serialized, but the Logger is not serializable, so - lazy:
   private lazy val logger: Logger = Logging.getLogger(getClass)

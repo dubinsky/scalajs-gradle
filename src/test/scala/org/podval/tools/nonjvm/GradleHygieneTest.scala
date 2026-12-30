@@ -43,6 +43,25 @@ class GradleHygieneTest extends AnyFlatSpec, Matchers:
     output should include("MAIN_PARAMS -java-output-version:17,-scalajs")
     output should include("CUSTOM_PARAMS -java-output-version:17,-scalajs")
 
+  it should "keep scalaCompileOptions.additionalParameters mutable for downstream build scripts" in:
+    val script =
+      """tasks.withType(ScalaCompile).configureEach {
+        |  scalaCompileOptions.additionalParameters.add('-deprecation')
+        |}
+        |tasks.register('report')
+        |gradle.projectsEvaluated {
+        |  def params = tasks.named('compileScala').get().scalaCompileOptions.additionalParameters.join(',')
+        |  tasks.named('report').configure {
+        |    def captured = "PARAMS $params"
+        |    doLast { println(captured) }
+        |  }
+        |}
+        |""".stripMargin
+    val project = write("js-mutable-params", "js", Seq(script))
+    val output = project.build("report")
+    output should include("-scalajs")
+    output should include("-deprecation")
+
   "Scala.js link" should "not let a second run task overwrite another run task's Node.js+DOM check" in:
     val script =
       """link {

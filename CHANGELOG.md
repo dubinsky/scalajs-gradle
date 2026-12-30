@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Fix concurrency, UTF-8 streaming, and mutation regressions: serialize same-JVM parallel `Installer` locks with a
+  per-path `ReentrantLock` before `FileChannel.lock()`, close `HttpClient` and preserve download error causes /
+  `InterruptedException`, keep `CallbackOutputStream` buffering across `flush()` chunks until newline or `close()`,
+  preserve a mutable `ArrayList` in `ScalaCompiles.ensureParameters`, mark `NodeInstaller` cached platform fields
+  `@volatile`, and make `ScalaVersion.Known.equals(Unknown2_13)` return `false` symmetrically.
 - Consumer ergonomics: register non-JVM `run` tasks in the `application` group; add `args` / `--args`, `environment`,
   and `workingDir` to `ScalaNativeRunTask.Main`, and `environment` / `nodeArgs` to `ScalaJSRunTask`; list allowed
   values in invalid option errors and mention `scalaBackend.backend` in backend-configuration messages; add
