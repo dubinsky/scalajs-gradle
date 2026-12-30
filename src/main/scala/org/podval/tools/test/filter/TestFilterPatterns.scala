@@ -4,15 +4,12 @@ final class TestFilterPatterns(patterns: Set[TestFilterPattern]):
   def isEmpty: Boolean = patterns.isEmpty
 
   def matchClass(className: String): Option[TestFilterMatch] =
-    if patterns.isEmpty then Some(SuiteTestFilterMatch(explicitlySpecified = false)) else
+    if patterns.isEmpty then Some(TestFilterMatch.Suite) else
       val result: Set[TestFilterPatternMatch] = patterns.flatMap(_.matchClass(className))
       if result.isEmpty then None else
         if result.contains(TestFilterPatternMatch.Suite)
-        // Even when a class is singled out by name,
-        // `explicitlySpecified` should be `false`;
-        // see https://github.com/dubinsky/scalajs-gradle/issues/32
-        then Some(SuiteTestFilterMatch(explicitlySpecified = false))
-        else Some(TestsTestFilterMatch(
+        then Some(TestFilterMatch.Suite)
+        else Some(TestFilterMatch.Tests(
           testNames     = for case TestFilterPatternMatch.TestName    (testName    ) <- result yield testName,
           testWildcards = for case TestFilterPatternMatch.TestWildcard(testWildcard) <- result yield testWildcard
         ))

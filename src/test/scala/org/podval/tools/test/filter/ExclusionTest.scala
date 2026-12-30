@@ -25,10 +25,10 @@ class ExclusionTest extends AnyFlatSpec, Matchers, TableDrivenPropertyChecks:
     ("org.foo.FooTest", "org.gradle.FooTest", false),
 
     ("*FooTest*", "org.gradle.FooTest", true),
-    ("*FooTest*", "aaa", true),
+    ("*FooTest*", "aaa", false),
     ("*FooTest", "org.gradle.FooTest", true),
     ("*FooTest", "FooTest", true),
-    ("*FooTest", "org.gradle.BarTest", true), // org.gradle.BarTest.testFooTest
+    ("*FooTest", "org.gradle.BarTest", false),
 
     ("or*", "org.gradle.FooTest", true),
     ("org*", "org.gradle.FooTest", true),
@@ -49,7 +49,8 @@ class ExclusionTest extends AnyFlatSpec, Matchers, TableDrivenPropertyChecks:
     ("org.foo.FooTest*", "FooTest", false),
     ("org.foo.FooTest*", "org.gradle.FooTest", false),
     ("org.foo.*FooTest*", "org.gradle.FooTest", false),
-    ("org.foo.*FooTest*", "org.foo.BarTest", true), // org.foo.BarTest.testFooTest
+    ("org.foo.*FooTest*", "org.foo.MyFooTestExtra", true),
+    ("org.foo.*FooTest*", "org.foo.BarTest", false),
 
     ("Foo", "FooTest", false),
     ("org.gradle.Foo", "org.gradle.FooTest", false),

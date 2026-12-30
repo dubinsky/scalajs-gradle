@@ -38,6 +38,44 @@ class CommandLineIncludeTest extends AnyFlatSpec, Matchers:
     names should contain(included)
     names shouldNot contain(excluded)
 
+    val wildcardNames: Seq[String] = project.testPassing(Seq("*IncludedByCommandLine")).testResults(None).map(_.getClassName)
+    wildcardNames should contain(included)
+    wildcardNames shouldNot contain(excluded)
+
+  "Gradle excludeTestsMatching" should "exclude only classes matching a leading wildcard" in:
+    val project = TestProject(Seq("command-line-tests", "excluded-wildcard"))
+    val writer = project.writer(None)
+    writer.writeSettings(Seq(
+      Fragments.settingsManagement,
+      Fragments.rootProjectName(project.projectNameString),
+      Fragments.includeScalaJsPluginBuild
+    ))
+    writer.writeProperties(Seq(Backend.property -> JvmBackend.name))
+    writer.writeBuild(Seq(
+      Fragments.applyScalaJsPlugin,
+      Fragments.scalaJavaVersion,
+      Fragments.scalaVersion(scala3),
+      Fragments.dependencies(
+        implementation = Seq.empty,
+        testImplementation = Seq(JUnit4Jvm.withVersion(
+          backend = JvmBackend,
+          scalaLibrary = ScalaLibrary.fromScalaVersion(scala3),
+          version = None
+        ).dependencyNotation)
+      ),
+      """test {
+        |  filter {
+        |    excludeTestsMatching '*ExcludedByCommandLine'
+        |  }
+        |}
+        |""".stripMargin
+    ))
+    writer.writeSources(Seq(sources))
+
+    val names: Seq[String] = project.testPassing(Seq.empty).testResults(None).map(_.getClassName)
+    names should contain(included)
+    names shouldNot contain(excluded)
+
   private val sources: Fixture = new Fixture(
     framework = JUnit4Jvm,
     testSources = Seq(

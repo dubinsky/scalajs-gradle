@@ -8,7 +8,7 @@ import org.podval.tools.build.{Output, TestEnvironment, TestFramework}
 import org.podval.tools.nonjvm.NonJvmJUnit4TestFramework
 import org.podval.tools.scalajs.JUnit4ScalaJS
 import org.podval.tools.scalanative.JUnit4ScalaNative
-import org.podval.tools.test.filter.{SuiteTestFilterMatch, TestFilter, TestFilterMatch, TestsTestFilterMatch}
+import org.podval.tools.test.filter.{TestFilter, TestFilterMatch}
 import org.podval.tools.test.run.TestClassRun
 import sbt.testing.{AnnotatedFingerprint, Fingerprint, SubclassFingerprint}
 import scala.jdk.CollectionConverters.ListHasAsScala
@@ -93,17 +93,17 @@ final class SbtTestFrameworkDetector(
         val detector: FingerprintDetector = detectors.head
         testFilter.matchClass(className).map: (testFilterMatch: TestFilterMatch) =>
           val (testNames: Array[String], testWildcards: Array[String]) = testFilterMatch match
-            case _: SuiteTestFilterMatch => (Array.empty[String], Array.empty[String])
-            case testsTestFilterMatch: TestsTestFilterMatch => (
-              testsTestFilterMatch.testNames.toArray,
-              testsTestFilterMatch.testWildcards.toArray
-            )
+            case TestFilterMatch.Suite => (Array.empty[String], Array.empty[String])
+            case TestFilterMatch.Tests(names, wildcards) => (names.toArray, wildcards.toArray)
 
           TestClassRun(
             framework = detector.framework,
             className = className,
             fingerprint = detector.fingerprint,
-            explicitlySpecified = testFilterMatch.explicitlySpecified,
+            // Even when a class is singled out by name,
+            // `explicitlySpecified` should be `false`;
+            // see https://github.com/dubinsky/scalajs-gradle/issues/32
+            explicitlySpecified = false,
             testNames = testNames,
             testWildcards = testWildcards
           )
