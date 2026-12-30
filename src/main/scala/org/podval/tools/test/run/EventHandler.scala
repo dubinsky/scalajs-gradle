@@ -48,6 +48,16 @@ leaf's class name, and nodes above that class are dropped. That class documents
 this, and no Test task setting changes it. The IDE tree uses the parent ids from
 these events, so nested classes stay visible there.
  */
+object EventHandler:
+  // We get here when a test framework does not bubble up an exception for a test failure,
+  // which can happen even with my fixes for
+  // JUnit4 for Scala.js (https://github.com/scala-js/scala-js/pull/5132),
+  // JUnit4 for Scala Native (https://github.com/scala-native/scala-native/pull/4320),
+  // and Weaver (https://github.com/typelevel/weaver-test/pull/183).
+  // Since Gradle requires an exception to accompany a test failure, we make one up.
+  private def fakeFailureThrowable(): Throwable =
+    new IllegalArgumentException("FAKE THROWABLE TO REPLACE EXCEPTION THAT THE TEST FRAMEWORK DID NOT REPORT")
+
 final private class EventHandler(runTestClass: RunTestClass):
   private def testResultProcessor: TestResultProcessorEx = runTestClass.testResultProcessor
 
@@ -57,11 +67,15 @@ final private class EventHandler(runTestClass: RunTestClass):
 
   private var nestedClasses: Array[(String, AnyRef)] = Array.empty
 
+  private var singleTestResult: ResultType = null
+
+  def resultType: ResultType = synchronized(singleTestResult)
+
   private def isClass(testName: String): Boolean =
     (testName == runTestClass.className) ||
     arrayFind(nestedClasses, _._1 == testName).isDefined
 
-  private def toSelectors(selector: Selector): Selectors = Selectors(selector) match
+  private def toSelectors(selector: Selector, eventClassName: String): Selectors = Selectors(selector) match
     case result@Selectors.Test(testSelector) =>
       val testName: String = testSelector.testName
       // JUnit4 emits overall class failure events with a `TestSelector`.
@@ -70,13 +84,26 @@ final private class EventHandler(runTestClass: RunTestClass):
         // and stick the class name in front of the method name;
         // there is no chance to convince them to correct this ;)
         if !runTestClass.frameworkUsesTestSelectorAsNested then result else
-          val lastDot: Int = testName.lastIndexOf('.')
-          if lastDot == -1
-          then result
-          else Selectors(NestedTestSelector(
-            testName.substring(0, lastDot),
-            testName.substring(lastDot + 1)
-          ))
+          val ownPrefix: String = s"${runTestClass.className}."
+          if testName.startsWith(ownPrefix) then
+            // Keep dots inside test names (e.g. MUnit `test("handles v1.2")`) intact.
+            Selectors(NestedTestSelector(
+              runTestClass.className,
+              testName.substring(ownPrefix.length)
+            ))
+          else if eventClassName != null && testName.startsWith(s"$eventClassName.") then
+            Selectors(NestedTestSelector(
+              eventClassName,
+              testName.substring(eventClassName.length + 1)
+            ))
+          else
+            val lastDot: Int = testName.lastIndexOf('.')
+            if lastDot == -1
+            then result
+            else Selectors(NestedTestSelector(
+              testName.substring(0, lastDot),
+              testName.substring(lastDot + 1)
+            ))
     case result => result
 
   // When test belongs to a nested class:
@@ -100,13 +127,15 @@ final private class EventHandler(runTestClass: RunTestClass):
     case _ => None
 
   def completeNestedClasses(): Unit =
-    val toComplete: Array[(String, AnyRef)] = nestedClasses
-    nestedClasses = Array.empty
+    val toComplete: Array[(String, AnyRef)] = synchronized:
+      val current: Array[(String, AnyRef)] = nestedClasses
+      nestedClasses = Array.empty
+      current
     arrayForEach(toComplete, (entry: (String, AnyRef)) =>
       testResultProcessor.completed(entry._2, null)
     )
 
-  def handleEvent(event: Event): Unit =
+  def handleEvent(event: Event): Unit = synchronized:
     runTestClass.debug(
       s"""EventHandler.handleEvent
          |  className=${runTestClass.className}
@@ -120,62 +149,61 @@ final private class EventHandler(runTestClass: RunTestClass):
 
     val endTime: Long = testResultProcessor.getCurrentTime
     val result: Result = Result(event.status, event.throwable)
-    val eventFor: Selectors = toSelectors(event.selector)
+    val eventFor: Selectors = toSelectors(event.selector, event.fullyQualifiedName)
 
     if !runTestClass.selectors.isSuite then
       // running individual test case (ScalaCheck packages test methods into nested NestedTest tasks).
       require(Selectors.equal(runTestClass.selectors.selector, eventFor.selector))
       result match
-        case Result.Failure(throwable) => testResultProcessor.failure(runTestClass.testId, throwable)
+        case Result.Failure(throwable) =>
+          testResultProcessor.failure(runTestClass.testId, throwable)
+          singleTestResult = ResultType.FAILURE
+        case Result.Failed =>
+          testResultProcessor.failure(runTestClass.testId, EventHandler.fakeFailureThrowable())
+          singleTestResult = ResultType.FAILURE
+        case Result.Skipped(_) =>
+          singleTestResult = ResultType.SKIPPED
+        case Result.Success =>
+          if singleTestResult == null then singleTestResult = ResultType.SUCCESS
+    else if eventFor.isSuite then
+      // Overall suite pass/skip events are ignored (Gradle calculates suite result from individual tests),
+      // but suite-level failures (e.g. @BeforeClass / beforeAll / SuiteAborted) must be forwarded.
+      result match
+        case Result.Failure(throwable) =>
+          testResultProcessor.failure(runTestClass.testId, throwable)
+        case Result.Failed =>
+          testResultProcessor.failure(runTestClass.testId, EventHandler.fakeFailureThrowable())
         case _ =>
-    else
-      // running suite
-      // Events with overall results of suits are ignored; only events for individual test cases are processed:
-      // - started/completed Gradle events are emitted in run();
-      // - Gradle calculates the overall result from the outcomes of the individual tests.
-      if
-        !eventFor.isSuite &&
-        arrayFind(skippedTests, Selectors.equal(_, eventFor.selector)).isEmpty
-      then
-        // sbt.testing.Event.duration() returns -1 when duration is unknown.
-        val duration: Long = if event.duration > 0L then event.duration else 0L
+    else if arrayFind(skippedTests, Selectors.equal(_, eventFor.selector)).isEmpty then
+      // sbt.testing.Event.duration() returns -1 when duration is unknown.
+      val duration: Long = if event.duration > 0L then event.duration else 0L
 
-        def startedThen(action: (TestResultProcessorEx, AnyRef) => Unit): Unit =
-          val nestedClassTestId: Option[AnyRef] = handleNestedClass(eventFor)
-          val eventTestId: AnyRef = testResultProcessor.generateId()
-          runTestClass.started(
-            parentId = nestedClassTestId.getOrElse(runTestClass.testId),
-            testId = eventTestId,
-            selectors = eventFor,
-            startTime = endTime - duration
-          )
-          action(testResultProcessor, eventTestId)
+      def startedThen(action: (TestResultProcessorEx, AnyRef) => Unit): Unit =
+        val nestedClassTestId: Option[AnyRef] = handleNestedClass(eventFor)
+        val eventTestId: AnyRef = testResultProcessor.generateId()
+        runTestClass.started(
+          parentId = nestedClassTestId.getOrElse(runTestClass.testId),
+          testId = eventTestId,
+          selectors = eventFor,
+          startTime = endTime - duration
+        )
+        action(testResultProcessor, eventTestId)
 
-        result match
-          case Result.Failed =>
-            // We get here when test framework does not bubble up an exception for a test failure,
-            // which can happen even with my fixes for
-            // JUnit4 for Scala.js (https://github.com/scala-js/scala-js/pull/5132),
-            // JUnit4 for Scala Native (https://github.com/scala-native/scala-native/pull/4320),
-            // and Weaver (https://github.com/typelevel/weaver-test/pull/183).
-            // Since Gradle requires an exception to accompany a test failure,
-            // we make one up:
-            startedThen: (processor, testId) =>
-              processor.failure(testId, new IllegalArgumentException(
-                "FAKE THROWABLE TO REPLACE EXCEPTION THAT THE TEST FRAMEWORK DID NOT REPORT"
-              ))
-              processor.completed(testId, ResultType.FAILURE)
+      result match
+        case Result.Failed =>
+          startedThen: (processor, testId) =>
+            processor.failure(testId, EventHandler.fakeFailureThrowable())
+            processor.completed(testId, ResultType.FAILURE)
 
-          case Result.Failure(throwable) =>
-            startedThen: (processor, testId) =>
-              processor.failure(testId, throwable)
-              processor.completed(testId, ResultType.FAILURE)
+        case Result.Failure(throwable) =>
+          startedThen: (processor, testId) =>
+            processor.failure(testId, throwable)
+            processor.completed(testId, ResultType.FAILURE)
 
-          case Result.Success =>
-            startedThen(_.completed(_, ResultType.SUCCESS))
+        case Result.Success =>
+          startedThen(_.completed(_, ResultType.SUCCESS))
 
-          case Result.Skipped(hasThrowable) =>
-            skippedTests = arrayAppend(skippedTests, eventFor.selector)
-            if !runTestClass.selectors.isTests || hasThrowable || runTestClass.dryRun then
-              startedThen(_.completed(_, ResultType.SKIPPED))
-
+        case Result.Skipped(hasThrowable) =>
+          skippedTests = arrayAppend(skippedTests, eventFor.selector)
+          if !runTestClass.selectors.isTests || hasThrowable || runTestClass.dryRun then
+            startedThen(_.completed(_, ResultType.SKIPPED))

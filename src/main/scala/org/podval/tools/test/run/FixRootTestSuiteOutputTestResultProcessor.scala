@@ -1,25 +1,18 @@
 package org.podval.tools.test.run
 
-import org.gradle.api.internal.tasks.testing.{TestCompleteEvent, TestDescriptorInternal, TestResultProcessor,
-  TestStartEvent}
-import org.gradle.api.tasks.testing.{TestFailure, TestOutputEvent}
+import org.gradle.api.internal.tasks.testing.{TestDescriptorInternal, TestResultProcessor, TestStartEvent}
+import org.gradle.api.tasks.testing.TestOutputEvent
 import org.gradle.internal.id.CompositeIdGenerator.CompositeId
 
 class FixRootTestSuiteOutputTestResultProcessor(
   delegate: TestResultProcessor
-) extends TestResultProcessor:
+) extends DelegatingTestResultProcessor(delegate):
 
-  override def completed(testId: AnyRef, event: TestCompleteEvent): Unit =
-    delegate.completed(testId, event)
-    
-  override def failure(testId: AnyRef, failure: TestFailure): Unit =
-    delegate.failure(testId, failure)
-    
-  private var rootId: Option[AnyRef] = None
+  @volatile private var rootId: Option[AnyRef] = None
 
   override def started(test: TestDescriptorInternal, event: TestStartEvent): Unit =
     if rootId.isEmpty then rootId = Some(test.getId)
-    delegate.started(test, event)
+    super.started(test, event)
 
   override def output(testId: AnyRef, event: TestOutputEvent): Unit =
     given CanEqual[CompositeId, CompositeId] = CanEqual.derived
@@ -27,5 +20,4 @@ class FixRootTestSuiteOutputTestResultProcessor(
       case id: CompositeId if id == RunTestDefinitionProcessor.rootTestSuiteIdPlaceholder =>
         rootId.getOrElse(testId)
       case _ => testId
-    delegate.output(testIdEffective, event)
-
+    super.output(testIdEffective, event)

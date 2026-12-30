@@ -5,6 +5,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Fix test event lifecycle, concurrency, non-forking `forkEvery`, and `test-retry` handling: keep dots in
+  MUnit/JUnit4 test names intact instead of splitting them into bogus nested suites, forward suite-level
+  (`@BeforeClass`/`beforeAll`/`SuiteAborted`) failures, report `SKIPPED` and throwable-less `FAILURE` on nested
+  single-test tasks, synchronize `EventHandler` and mark `FixRootTestSuiteOutputTestResultProcessor.rootId`
+  `@volatile`, skip `RestartEveryNTestDefinitionProcessor` on non-forking runs so `forkEvery > 0` does not
+  duplicate ids, apply `TestRetryShieldingTestResultProcessor` before plugin result wrappers, broaden
+  `RunTestClass` catch to `LinkageError`, handle throwing/`null` `runner.done()` across all runners, guard
+  `TracingTestResultProcessor.failure`, and extract `DelegatingTestResultProcessor` /
+  `DelegatingTestDefinitionProcessor`.
 - Conduct Node.js `version`, `installRoot`, `systemNode`, and `systemNpm` lazily from `nodeSetup` to downstream
   `NodeProjectTask`s (removing `taskGraph.whenReady`, caching platform detection once per project, and converting
   `NodeTask.getArguments` to a managed Gradle property with quoted argument support); treat blank `node.version` as

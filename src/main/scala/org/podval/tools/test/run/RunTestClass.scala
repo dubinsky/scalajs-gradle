@@ -85,11 +85,11 @@ final private class RunTestClass(
             case selector => Selectors(selector)
         ).run()
       )
-    catch case throwable@(_: NoClassDefFoundError | _: IllegalAccessError | NonFatal(_)) =>
+    catch case throwable@(_: LinkageError | NonFatal(_)) =>
       testResultProcessor.failure(testId, throwable)
     finally
       eventHandler.completeNestedClasses()
       testResultProcessor.completed(
         testId = testId,
-        result = null
+        result = eventHandler.resultType
       )

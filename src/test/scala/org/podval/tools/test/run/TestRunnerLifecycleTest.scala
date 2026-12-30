@@ -221,3 +221,207 @@ class TestRunnerLifecycleTest extends AnyFlatSpec, Matchers:
     processor.output("other-string-id", event)
 
     recorded.map(_.toString).toList shouldBe List("string-root-id", "actual-root-id", "other-string-id")
+
+  it should "preserve dots in MUnit/JUnit4 test names without creating bogus nested suites" in:
+    val clock = new FakeClock(2_000L)
+    val (processor, listener) = newProcessor(clock)
+    val suiteTaskDef = new TaskDef("org.example.MUnitSuite", sampleFingerprint, false, Array(new SuiteSelector))
+    val task = new Task:
+      override def tags(): Array[String] = Array.empty
+      override def taskDef(): TaskDef = suiteTaskDef
+      override def execute(eventHandler: SbtEventHandler, loggers: Array[Logger]): Array[Task] =
+        eventHandler.handle(mkEvent(
+          "org.example.MUnitSuite",
+          new TestSelector("org.example.MUnitSuite.handles v1.2"),
+          Status.Success,
+          eventDuration = 3L
+        ))
+        Array.empty
+
+    RunTestClass(
+      testResultProcessor = processor,
+      frameworkUsesTestSelectorAsNested = true,
+      parentId = null,
+      selectors = Selectors.Suite,
+      task = task
+    ).run()
+
+    val names = listener.completedResults.map(r => (r._1.getClassName, r._1.getName, r._2.getResultType))
+    names should contain(("org.example.MUnitSuite", "handles v1.2", ResultType.SUCCESS))
+    names.exists(_._1.contains("handles v1")) shouldBe false
+
+  it should "report suite-level failures instead of swallowing them" in:
+    val clock = new FakeClock(3_000L)
+    val (processor, listener) = newProcessor(clock)
+    val suiteTaskDef = new TaskDef("org.example.AbortedSuite", sampleFingerprint, false, Array(new SuiteSelector))
+    val task = new Task:
+      override def tags(): Array[String] = Array.empty
+      override def taskDef(): TaskDef = suiteTaskDef
+      override def execute(eventHandler: SbtEventHandler, loggers: Array[Logger]): Array[Task] =
+        eventHandler.handle(mkEvent(
+          "org.example.AbortedSuite",
+          new SuiteSelector,
+          Status.Error,
+          eventDuration = 1L,
+          failureThrowable = Some(new RuntimeException("beforeAll boom"))
+        ))
+        Array.empty
+
+    RunTestClass(
+      testResultProcessor = processor,
+      frameworkUsesTestSelectorAsNested = false,
+      parentId = null,
+      selectors = Selectors.Suite,
+      task = task
+    ).run()
+
+    val suiteResult = listener.completedResults.find(_._1.getName == "org.example.AbortedSuite").get
+    suiteResult._2.getResultType shouldBe ResultType.FAILURE
+
+  it should "report SKIPPED and throwable-less FAILURE on nested single-test tasks" in:
+    val clock = new FakeClock(4_000L)
+    val (processor, listener) = newProcessor(clock)
+    val skippedSel = new NestedTestSelector("org.example.PropSuite", "skippedProp")
+    val failedSel = new NestedTestSelector("org.example.PropSuite", "failedProp")
+
+    def singleTask(sel: NestedTestSelector, status: Status): Task = new Task:
+      override def tags(): Array[String] = Array.empty
+      override def taskDef(): TaskDef = new TaskDef("org.example.PropSuite", sampleFingerprint, false, Array(sel))
+      override def execute(eventHandler: SbtEventHandler, loggers: Array[Logger]): Array[Task] =
+        eventHandler.handle(mkEvent("org.example.PropSuite", sel, status, eventDuration = 1L))
+        Array.empty
+
+    RunTestClass(processor, false, null, Selectors(skippedSel), singleTask(skippedSel, Status.Skipped)).run()
+    RunTestClass(processor, false, null, Selectors(failedSel), singleTask(failedSel, Status.Failure)).run()
+
+    listener.completedResults.find(_._1.getName == "skippedProp").get._2.getResultType shouldBe ResultType.SKIPPED
+    listener.completedResults.find(_._1.getName == "failedProp").get._2.getResultType shouldBe ResultType.FAILURE
+
+  it should "handle concurrent events from parallel test threads safely" in:
+    val clock = new FakeClock(5_000L)
+    val (processor, listener) = newProcessor(clock)
+    val suiteTaskDef = new TaskDef("org.example.ParallelSuite", sampleFingerprint, false, Array(new SuiteSelector))
+    val threads = 8
+    val perThread = 10
+    val task = new Task:
+      override def tags(): Array[String] = Array.empty
+      override def taskDef(): TaskDef = suiteTaskDef
+      override def execute(eventHandler: SbtEventHandler, loggers: Array[Logger]): Array[Task] =
+        val latch = new java.util.concurrent.CountDownLatch(1)
+        val workers = (1 to threads).map: t =>
+          new Thread(() => {
+            latch.await()
+            (1 to perThread).foreach: i =>
+              eventHandler.handle(mkEvent(
+                "org.example.ParallelSuite",
+                new NestedTestSelector(s"org.example.Nested$t", s"test-$i"),
+                Status.Success,
+                eventDuration = 1L
+              ))
+          })
+        workers.foreach(_.start())
+        latch.countDown()
+        workers.foreach(_.join())
+        Array.empty
+
+    RunTestClass(processor, false, null, Selectors.Suite, task).run()
+
+    val leafCount = listener.completedResults.count(r => r._1.getName.startsWith("test-"))
+    leafCount shouldBe threads * perThread
+
+  "RunTestDefinitionProcessor.stop" should "stop all runners even when one throws and tolerate null summaries" in:
+    var secondDone = false
+    def mkFramework(sbtName: String, onDone: () => String): TestFramework.Loaded =
+      TestFramework.forNameSbt(sbtName).loaded(new FrameworkSBT:
+        override def name(): String = sbtName
+        override def fingerprints(): Array[Fingerprint] = Array(sampleFingerprint)
+        override def runner(runnerArgs: Array[String], runnerRemoteArgs: Array[String], cl: ClassLoader): Runner = new Runner:
+          override def args(): Array[String] = runnerArgs
+          override def remoteArgs(): Array[String] = runnerRemoteArgs
+          override def tasks(taskDefs: Array[TaskDef]): Array[Task] = Array.empty
+          override def done(): String = onDone()
+      )
+
+    val fw1 = mkFramework("ScalaTest", () => throw new RuntimeException("done failed"))
+    val fw2 = mkFramework("munit", () => { secondDone = true; null })
+    val clock = new FakeClock(1_000L)
+    val idGenerator = new CompositeIdGenerator(Long.box(1L), new LongIdGenerator)
+    val output = Output(LogLevel.INFO, isRunningInIntelliJ = false, logSource = "test")
+    val sink = new TestResultProcessor:
+      override def started(test: TestDescriptorInternal, event: TestStartEvent): Unit = ()
+      override def completed(testId: AnyRef, event: TestCompleteEvent): Unit = ()
+      override def failure(testId: AnyRef, failure: TestFailure): Unit = ()
+      override def output(testId: AnyRef, event: TestOutputEvent): Unit = ()
+
+    val processor = RunTestDefinitionProcessor[TestClassRun](
+      includeTags = Array.empty,
+      excludeTags = Array.empty,
+      output = output,
+      dryRun = false,
+      idGenerator = idGenerator,
+      clock = clock,
+      isJvm = true
+    )
+    processor.startProcessing(sink)
+    processor.processTestDefinition(TestClassRun(fw1, "org.example.A", sampleFingerprint, false, Array.empty, Array.empty))
+    processor.processTestDefinition(TestClassRun(fw2, "org.example.B", sampleFingerprint, false, Array.empty, Array.empty))
+
+    intercept[RuntimeException]:
+      processor.stop()
+    secondDone shouldBe true
+
+  "TracingTestResultProcessor" should "not fail when TestFailure.getRawFailure is null" in:
+    var forwarded = false
+    val delegate = new TestResultProcessor:
+      override def started(test: TestDescriptorInternal, event: TestStartEvent): Unit = ()
+      override def completed(testId: AnyRef, event: TestCompleteEvent): Unit = ()
+      override def failure(testId: AnyRef, failure: TestFailure): Unit = forwarded = true
+      override def output(testId: AnyRef, event: TestOutputEvent): Unit = ()
+
+    val processor = new TracingTestResultProcessor(delegate)
+    val nullRawFailure = new TestFailure:
+      override def getCauses: java.util.List[TestFailure] = java.util.Collections.emptyList()
+      override def getRawFailure: Throwable = null
+      override def getDetails: org.gradle.api.tasks.testing.TestFailureDetails = null
+    processor.failure("id-1", nullRawFailure)
+    forwarded shouldBe true
+
+  "Non-forking Scala.js test" should "ignore forkEvery > 0 instead of duplicating non-forking worker ids" in:
+    val scala3 = org.podval.tools.build.ScalaBinaryVersion.Scala3WithScala3Library.scalaVersionDefault
+    val project = org.podval.tools.test.testproject.TestProject(Seq("test-lifecycle", "js-fork-every"))
+    val writer = project.writer(None)
+    writer.writeSettings(Seq(
+      org.podval.tools.test.testproject.Fragments.settingsManagement,
+      org.podval.tools.test.testproject.Fragments.rootProjectName("js-fork-every"),
+      org.podval.tools.test.testproject.Fragments.includeScalaJsPluginBuild
+    ))
+    writer.writeProperties(Seq(org.podval.tools.build.Backend.property -> "js"))
+    writer.writeBuild(Seq(
+      org.podval.tools.test.testproject.Fragments.applyScalaJsPlugin,
+      org.podval.tools.test.testproject.Fragments.scalaVersion(scala3),
+      """dependencies {
+        |  testImplementation scalaBackend.junit4()
+        |}
+        |test {
+        |  forkEvery = 1
+        |}
+        |""".stripMargin
+    ))
+    org.podval.tools.util.Files.write(
+      java.io.File(project.projectDir, "src/test/scala/example/FirstTest.scala"),
+      """package example
+        |import org.junit.Test
+        |class FirstTest { @Test def one(): Unit = () }
+        |""".stripMargin
+    )
+    org.podval.tools.util.Files.write(
+      java.io.File(project.projectDir, "src/test/scala/example/SecondTest.scala"),
+      """package example
+        |import org.junit.Test
+        |class SecondTest { @Test def two(): Unit = () }
+        |""".stripMargin
+    )
+    val output = project.build("test")
+    output should include("BUILD SUCCESSFUL")
+    val results = org.podval.tools.test.testproject.TestResultsRetriever(project.projectDir).testResults(None).map(_.getClassName).toSet
+    results shouldBe Set("example.FirstTest", "example.SecondTest")
