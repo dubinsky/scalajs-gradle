@@ -36,8 +36,6 @@ final class Runner(
       close()
       done(running, log)
 
-  @volatile private var outputStreams: List[OutputStream] = Nil
-
   private def done(running: String, log: Boolean): Unit =
     out(log)(s"Done running [$running].")
 
@@ -45,17 +43,18 @@ final class Runner(
   // so the "done" line has to wait until exec returns, once the streams have been written.
   def exec(log: Boolean, configure: ExecSpec => Unit): Unit =
     var running: String = ""
+    val outStream: OutputStream = Runner.CallbackOutputStream(out(log))
+    val errStream: OutputStream = Runner.CallbackOutputStream(err)
     try
       execOperations.exec: (execSpec: ExecSpec) =>
         configure(execSpec)
         running = execSpec.getCommandLine.asScala.mkString(" ")
         out(log)(s"Running [$running].")
-        val outStream: OutputStream = Runner.CallbackOutputStream(out(log))
-        val errStream: OutputStream = Runner.CallbackOutputStream(err)
-        outputStreams = List(outStream, errStream)
         execSpec.setStandardOutput(outStream)
         execSpec.setErrorOutput   (errStream)
     finally
+      outStream.close()
+      errStream.close()
       close()
       if running.nonEmpty then done(running, log)
 
@@ -93,9 +92,9 @@ final class Runner(
      * interrupted, which is not supposed to happen (if it does happen,
      * the interrupted exception will shadow any error from the run).
      */
-    pipeOutputThreads.foreach(_.join)
-    
-    outputStreams.foreach(_.flush())
+    val threads: List[Thread] = pipeOutputThreads
+    pipeOutputThreads = Nil
+    threads.foreach(_.join)
 
 object Runner:
   private[build] final class CallbackOutputStream(log: String => Unit) extends OutputStream:
@@ -106,7 +105,11 @@ object Runner:
       then flushCurrentLine()
       else buffer.write(b)
 
-    override def flush(): Unit =
+    // Gradle's StreamPumper calls flush() after every buffer read chunk;
+    // keep incomplete lines buffered until '\n' or close() so long lines and multi-byte UTF-8 stay intact.
+    override def flush(): Unit = ()
+
+    override def close(): Unit =
       if buffer.size > 0
       then flushCurrentLine()
 

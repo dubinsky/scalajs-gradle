@@ -12,8 +12,8 @@ import java.nio.file.{Files, Path, Paths}
 // Describes Node distribution's packaging and structure.
 object NodeInstaller extends Installer[Node]:
   // Filled by prepare() from ProviderFactory so configuration does not call System.getProperty or `uname`.
-  private var preparedOs: Option[Os] = None
-  private var preparedArch: Option[String] = None
+  @volatile private var preparedOs: Option[Os] = None
+  @volatile private var preparedArch: Option[String] = None
   // Set from the task at execution. The configuration cache does not restore the fields above.
   private var rememberedClassifier: Option[String] = None
   private var computedClassifier: Option[String] = None

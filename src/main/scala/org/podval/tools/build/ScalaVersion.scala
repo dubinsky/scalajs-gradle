@@ -24,7 +24,7 @@ object ScalaVersion:
     override def toString: String = version.toString
 
     override def equals(other: Any): Boolean = other.asInstanceOf[Matchable] match
-      case that: ScalaVersion => this.version == that.version
+      case that: Known => this.version == that.version
       case _ => false
 
     override def hashCode: Int = version.hashCode

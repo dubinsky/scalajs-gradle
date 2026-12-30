@@ -8,6 +8,31 @@ import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.nio.channels.FileChannel
 import java.nio.file.{AtomicMoveNotSupportedException, Files as JFiles, Path, StandardCopyOption, StandardOpenOption}
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+
+object Installer:
+  // FileChannel.lock() is JVM-scoped, not thread-scoped: two threads in the same Gradle daemon
+  // locking the same file throw OverlappingFileLockException unless serialized in-JVM first.
+  private val jvmLocks: ConcurrentHashMap[Path, ReentrantLock] = new ConcurrentHashMap
+
+  private[build] def withLock[A](lockPath: Path)(body: => A): A =
+    val canonical: Path = lockPath.toAbsolutePath.normalize
+    val jvmLock: ReentrantLock = jvmLocks.computeIfAbsent(canonical, _ => new ReentrantLock)
+    jvmLock.lock()
+    try
+      Option(canonical.getParent).foreach(JFiles.createDirectories(_))
+      val channel: FileChannel = FileChannel.open(
+        canonical,
+        StandardOpenOption.CREATE,
+        StandardOpenOption.WRITE
+      )
+      try
+        val fileLock = channel.lock()
+        try body
+        finally fileLock.release()
+      finally channel.close()
+    finally jvmLock.unlock()
 
 trait Installer[T] extends Dependency:
   // Where retrieved distributions are cached
@@ -53,8 +78,9 @@ trait Installer[T] extends Dependency:
     systemNode = systemNode,
     output = output,
     ifDoesNotExist = (dependencyWithVersion, result) =>
+      val depth: Int = archiveSubdirectoryPath(dependencyWithVersion.version.nonCompound).size
       val targetDir: File = installRoot
-        .map(_.getParentFile)
+        .flatMap(root => (0 until depth).foldLeft(Option(root))((dir, _) => dir.flatMap(f => Option(f.getParentFile))))
         .getOrElse(installsInto(gradleUserHomeDir, dependencyWithVersion))
       installLocked(
         dependencyWithVersion,
@@ -84,16 +110,8 @@ trait Installer[T] extends Dependency:
     output: Output,
     ifDoesNotExist: (DependencyVersion, T) => Unit
   ): T =
-    def located(version: Version): File = installRoot.getOrElse {
-      val dependencyVersion: DependencyVersion = this.withVersion(
-        version = version,
-        scalaVersion = None
-      )
-      Files.fileSeq(
-        installsInto(gradleUserHomeDir, dependencyVersion),
-        archiveSubdirectoryPath(version)
-      )
-    }
+    def located(version: Version): File =
+      installRoot.getOrElse(installationRoot(gradleUserHomeDir, version))
 
     def getInternal(version: Version) =
       val dependencyVersion: DependencyVersion = this.withVersion(
@@ -130,28 +148,19 @@ trait Installer[T] extends Dependency:
     val cacheRoot: File = installsInto.getParentFile
     cacheRoot.mkdirs()
     val lockPath: Path = File(cacheRoot, s"${installsInto.getName}.lock").toPath
-    val channel: FileChannel = FileChannel.open(
-      lockPath,
-      StandardOpenOption.CREATE,
-      StandardOpenOption.WRITE
-    )
-    try
-      val lock = channel.lock()
-      try
-        if exists(result) then
-          output.info("Installer", s"Existing $dependencyVersion detected after waiting for lock: $result")
-        else
-          installByDownload(
-            dependencyVersion,
-            result,
-            cacheRoot,
-            installsInto,
-            archiveOperations,
-            fileSystemOperations,
-            output
-          )
-      finally lock.release()
-    finally channel.close()
+    Installer.withLock(lockPath):
+      if exists(result) then
+        output.info("Installer", s"Existing $dependencyVersion detected after waiting for lock: $result")
+      else
+        installByDownload(
+          dependencyVersion,
+          result,
+          cacheRoot,
+          installsInto,
+          archiveOperations,
+          fileSystemOperations,
+          output
+        )
 
   private def installByDownload(
     dependencyVersion: DependencyVersion,
@@ -201,18 +210,27 @@ trait Installer[T] extends Dependency:
       .followRedirects(HttpClient.Redirect.NORMAL)
       .connectTimeout(Duration.ofSeconds(30))
       .build()
-    val request: HttpRequest = HttpRequest
-      .newBuilder(URI.create(url))
-      .timeout(Duration.ofMinutes(5))
-      .GET()
-      .build()
-    val response: HttpResponse[Path] =
-      try client.send(request, HttpResponse.BodyHandlers.ofFile(target))
-      catch
-        case e: Exception =>
-          output.abort(s"Failed to download $url: ${e.getMessage}")
-    if response.statusCode() != 200 then
-      output.abort(s"Failed to download $url: HTTP ${response.statusCode()}")
+    try
+      val request: HttpRequest = HttpRequest
+        .newBuilder(URI.create(url))
+        .timeout(Duration.ofMinutes(5))
+        .GET()
+        .build()
+      val response: HttpResponse[Path] =
+        try client.send(request, HttpResponse.BodyHandlers.ofFile(target))
+        catch
+          case e: InterruptedException =>
+            Thread.currentThread().interrupt()
+            output.abort(s"Interrupted while downloading $url", e)
+          case e: Exception =>
+            val detail: String = Option(e.getMessage).filter(_.nonEmpty).getOrElse(e.getClass.getSimpleName)
+            output.abort(s"Failed to download $url: $detail", e)
+      if response.statusCode() != 200 then
+        output.abort(s"Failed to download $url: HTTP ${response.statusCode()}")
+    finally
+      client.asInstanceOf[Matchable] match
+        case closeable: AutoCloseable => closeable.close()
+        case _ => ()
 
   private def moveDirectory(source: Path, target: Path): Unit =
     try JFiles.move(source, target, StandardCopyOption.ATOMIC_MOVE)
