@@ -35,7 +35,8 @@ abstract class Backend(
 
   final def fullName: String = s"$name ($sourceRoot)"
 
-  protected def testTaskClass: Class[? <: TestTask[this.type]]
+  protected type TestTaskType <: TestTask[this.type]
+  protected def testTaskClass: Class[TestTaskType]
 
   def apply(
     project: Project,
@@ -112,9 +113,9 @@ abstract class Backend(
 
   final protected def registerTestTask(
     project: Project,
-    dependsOn: Option[TaskProvider[?]]
-  ): TaskProvider[?] =
-    val provider: TaskProvider[?] = registerTask(
+    dependsOn: Option[TaskProvider[?]] = None
+  ): TaskProvider[TestTaskType] =
+    val provider: TaskProvider[TestTaskType] = registerTask(
       project,
       taskClass = testTaskClass,
       taskName = Tasks.testTaskName(project),
@@ -125,7 +126,7 @@ abstract class Backend(
       // Replace 'test' task.
       replace = true
     )
-    provider.configure((task: GTask) =>
-      task.asInstanceOf[TestTask[?]].getTestsCanNotBeForked.set(testsCanNotBeForked)
+    provider.configure((task: TestTaskType) =>
+      task.getTestsCanNotBeForked.set(testsCanNotBeForked)
     )
     provider

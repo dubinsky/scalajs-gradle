@@ -16,6 +16,11 @@ object ScalaJSBackend extends NonJvmBackend(
   pluginDependenciesConfigurationName = "scalajs",
   areCompilerPluginsBuiltIntoScala3 = true
 ):
+  override protected type MainLink     = ScalaJSLinkTask.Main
+  override protected type TestLink     = ScalaJSLinkTask.Test
+  override protected type MainRun      = ScalaJSRunTask .Main
+  override protected type TestTaskType = ScalaJSRunTask .Test
+
   override protected def linkTaskClass    : Class[ScalaJSLinkTask.Main] = classOf[ScalaJSLinkTask.Main]
   override protected def testLinkTaskClass: Class[ScalaJSLinkTask.Test] = classOf[ScalaJSLinkTask.Test]
   override protected def runTaskClass     : Class[ScalaJSRunTask .Main] = classOf[ScalaJSRunTask .Main]

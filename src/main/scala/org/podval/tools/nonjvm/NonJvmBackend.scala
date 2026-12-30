@@ -1,19 +1,10 @@
 package org.podval.tools.nonjvm
 
-import org.gradle.api.{Action, Project, Task}
+import org.gradle.api.Project
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.gradle.api.tasks.TaskProvider
 import org.podval.tools.build.{Backend, DependencyRequirement, PluginClasspath, ScalaDependency, ScalaLibrary, Version}
 import org.podval.tools.util.{Configurations, Tasks}
-
-object NonJvmBackend:
-  // The link task type parameter is not known statically at the registration site.
-  private def assignLinkTask(run: TaskProvider[?], link: TaskProvider[?]): Unit =
-    run.configure(new Action[Task]:
-      override def execute(task: Task): Unit =
-        task.asInstanceOf[RunTask[NonJvmBackend, LinkTask[NonJvmBackend]]]
-          .acceptLinkTask(link.asInstanceOf[TaskProvider[LinkTask[NonJvmBackend]]])
-    )
 
 abstract class NonJvmBackend(
   name: String,
@@ -30,10 +21,15 @@ abstract class NonJvmBackend(
   testsCanNotBeForked = true,
   expandClasspathForTestEnvironment = false
 ):
-  protected def linkTaskClass         : Class[? <: LinkTask.Main[this.type]]
-  protected def testLinkTaskClass     : Class[? <: LinkTask.Test[this.type]]
-  protected def runTaskClass          : Class[? <: RunTask .Main[this.type, ? <: LinkTask.Main[this.type]]]
-  override protected def testTaskClass: Class[? <: RunTask .Test[this.type, ? <: LinkTask.Test[this.type]]]
+  protected type MainLink <: LinkTask.Main[this.type]
+  protected type TestLink <: LinkTask.Test[this.type]
+  protected type MainRun  <: RunTask.Main[this.type, MainLink]
+  override protected type TestTaskType <: RunTask.Test[this.type, TestLink]
+
+  protected def linkTaskClass        : Class[MainLink]
+  protected def testLinkTaskClass    : Class[TestLink]
+  protected def runTaskClass         : Class[MainRun]
+  override protected def testTaskClass: Class[TestTaskType]
 
   protected def compilerPlugin: ScalaDependency
   protected def junit4Plugin: ScalaDependency
@@ -139,7 +135,7 @@ abstract class NonJvmBackend(
     def linkTaskName(isTest: Boolean): String = Tasks.taskName(project, "link", isTest)
 
     // Register 'link' task.
-    val link: TaskProvider[?] = registerTask(
+    val link: TaskProvider[MainLink] = registerTask(
       project,
       taskClass = linkTaskClass,
       taskName = linkTaskName(isTest = false),
@@ -149,19 +145,18 @@ abstract class NonJvmBackend(
     )
 
     // Register 'run' task.
-    val run: TaskProvider[?] = registerTask(
+    val run: TaskProvider[MainRun] = registerTask(
       project,
       taskClass = runTaskClass,
       taskName = "run",
       before = "Runs",
       after = "",
-      group = Tasks.applicationGroup,
-      dependsOn = Some(link)
+      group = Tasks.applicationGroup
     )
-    NonJvmBackend.assignLinkTask(run, link)
+    run.configure(_.acceptLinkTask(link))
 
     // Register 'linkTest' task.
-    val linkTest: TaskProvider[?] = registerTask(
+    val linkTest: TaskProvider[TestLink] = registerTask(
       project,
       taskClass = testLinkTaskClass,
       taskName = linkTaskName(isTest = true),
@@ -171,11 +166,8 @@ abstract class NonJvmBackend(
     )
 
     // Replace 'test' task.
-    val test: TaskProvider[?] = registerTestTask(
-      project,
-      dependsOn = Some(linkTest)
-    )
-    NonJvmBackend.assignLinkTask(test, linkTest)
+    val test: TaskProvider[TestTaskType] = registerTestTask(project)
+    test.configure(_.acceptLinkTask(linkTest))
 
   final override protected def requirements(
     project: Project,

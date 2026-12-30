@@ -8,11 +8,11 @@ abstract class ModuleInitializerProperties:
   @Input def getClassName: Property[String]
   @Input @Optional def getMainMethodName: Property[String]
   @Input @Optional def getMainMethodHasArgs: Property[Boolean]
-  MainMethodHasArgs.convention(getMainMethodHasArgs)
+  ScalaJSOptions.mainMethodHasArgs.convention(getMainMethodHasArgs)
 
   final def toModuleInitializer: ModuleInitializer = ModuleInitializer(
     moduleId = getName,
     className = getClassName.get,
     mainMethodName = Option(getMainMethodName.getOrNull),
-    mainMethodHasArgs = MainMethodHasArgs(getMainMethodHasArgs)
+    mainMethodHasArgs = ScalaJSOptions.mainMethodHasArgs(getMainMethodHasArgs)
   )

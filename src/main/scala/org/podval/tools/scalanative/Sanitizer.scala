@@ -1,6 +1,6 @@
 package org.podval.tools.scalanative
 
-import org.podval.tools.nonjvm.Named
+import org.podval.tools.nonjvm.{Named, TaskOption}
 
 enum Sanitizer(name: String) extends Named(name) derives CanEqual:
   case None extends Sanitizer("none")
@@ -8,9 +8,10 @@ enum Sanitizer(name: String) extends Named(name) derives CanEqual:
   case Thread extends Sanitizer("thread")
   case Undefined extends Sanitizer("undefined")
 
-object Sanitizer extends Named.Companion[Sanitizer](
+object Sanitizer extends TaskOption.EnumOption[Sanitizer](
   "Sanitizer",
-  gradlePropertyName = Some("org.podval.tools.scalanative.sanitizer")
+  ScalaNativeOptions.namespace,
+  property = "sanitizer"
 ):
   override def default: Sanitizer = None
   override def all: Seq[Sanitizer] = values.toSeq

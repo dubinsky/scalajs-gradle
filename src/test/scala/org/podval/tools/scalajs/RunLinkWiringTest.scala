@@ -19,6 +19,9 @@ class RunLinkWiringTest extends AnyFlatSpec, Matchers:
     val ran = project.build("run")
     ran should cacheStored
     ran should include("run-link-wiring")
+    val reused = project.build("run")
+    reused should include("Reusing configuration cache")
+    reused should include("run-link-wiring")
 
   it should "follow link moduleKind when link is configured first" in:
     val project = write("link-then-run", Seq(linkThenRun, runReport))
