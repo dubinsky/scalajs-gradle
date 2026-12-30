@@ -11,10 +11,11 @@ object JvmBackend extends Backend(
   testsCanNotBeForked = false,
   expandClasspathForTestEnvironment = true
 ) with TestEnvironment.Creator[JvmBackend.type]:
+  override protected type TestTaskType = JvmTestTask
   override protected def testTaskClass: Class[JvmTestTask] = classOf[JvmTestTask]
-  
+
   override def registerTasks(project: Project): Unit =
-    registerTestTask(project, dependsOn = None)
+    registerTestTask(project)
 
   override protected def requirements(
     project: Project,

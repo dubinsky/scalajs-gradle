@@ -25,6 +25,55 @@ class ExtraLinkTasksTest extends AnyFlatSpec, Matchers:
       output should cacheStored
       words(output, "RUN_DEBUG_DEPS") should contain("link")
 
+  "reassigning run.linkTask" should "replace the default link dependency without keeping link" in:
+    for (backend, linkClass) <- Seq(
+      ("js", "org.podval.tools.scalajs.ScalaJSLinkTask.Main"),
+      ("native", "org.podval.tools.scalanative.ScalaNativeLinkTask.Main")
+    ) do
+      val script =
+        s"""tasks.register('linkFull', $linkClass)
+           |run {
+           |  linkTask = tasks.named('linkFull')
+           |}
+           |tasks.register('report')
+           |afterEvaluate {
+           |  def task = tasks.named('run').get()
+           |  def deps = task.taskDependencies.getDependencies(task).collect { it.name }.sort().join(' ')
+           |  tasks.named('report').configure {
+           |    def captured = "RUN_DEPS $$deps"
+           |    doLast { println(captured) }
+           |  }
+           |}
+           |""".stripMargin
+      val output = project(s"reassign-run-$backend", backend, Seq(script)).build("report")
+      output should cacheStored
+      val deps = words(output, "RUN_DEPS")
+      deps should contain("linkFull")
+      deps should not contain "link"
+
+  "ScalaNativeLinkTask.outputFile" should "wire declaratively to Copy without dependsOn" in:
+    val script =
+      """link {
+        |  mainClass = 'example.Main'
+        |}
+        |tasks.register('copyBinary', Copy) {
+        |  from tasks.named('link').flatMap { it.outputFile }
+        |  into layout.buildDirectory.dir('dist')
+        |}
+        |tasks.register('report')
+        |afterEvaluate {
+        |  def copyTask = tasks.named('copyBinary').get()
+        |  def deps = copyTask.taskDependencies.getDependencies(copyTask).collect { it.name }.sort().join(' ')
+        |  tasks.named('report').configure {
+        |    def captured = "COPY_DEPS $deps"
+        |    doLast { println(captured) }
+        |  }
+        |}
+        |""".stripMargin
+    val output = project("native-copy-output", "native", Seq(script)).build("report")
+    output should cacheStored
+    words(output, "COPY_DEPS") should contain("link")
+
   private def checkFullLink(block: String): Unit =
     val backend = backendOf(block)
     val output = project(s"full-$backend", backend, Seq(block, fullReport(backend))).build("report")

@@ -1,6 +1,6 @@
 package org.podval.tools.scalanative
 
-import org.podval.tools.nonjvm.Named
+import org.podval.tools.nonjvm.{Named, TaskOption}
 
 enum GC(name: String) extends Named(name) derives CanEqual:
   case None   extends GC("none")
@@ -8,10 +8,11 @@ enum GC(name: String) extends Named(name) derives CanEqual:
   case Immix  extends GC("immix")
   case Commix extends GC("commix")
 
-object GC extends Named.Companion[GC](
+object GC extends TaskOption.EnumOption[GC](
   "GC",
-  key = Some("SCALANATIVE_GC"),
-  gradlePropertyName = Some("org.podval.tools.scalanative.gc")
+  ScalaNativeOptions.namespace,
+  property = "gc",
+  env = Some("GC")
 ):
   override def default: GC = Immix
   override def all: Seq[GC] = values.toSeq

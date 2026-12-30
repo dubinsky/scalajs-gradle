@@ -18,10 +18,10 @@ class NativeLinkOptionsTest extends AnyFlatSpec, Matchers:
     Sanitizer.default shouldBe Sanitizer.None
 
   "Optimize" should "default to true" in:
-    Optimize.default shouldBe true
+    ScalaNativeOptions.optimize.default shouldBe true
 
   "SourceLevelDebugging" should "default to false" in:
-    SourceLevelDebugging.default shouldBe false
+    ScalaNativeOptions.sourceLevelDebugging.default shouldBe false
 
   "outputFileName" should "follow Scala Native artifact names" in:
     def name(target: BuildTarget, os: String, isTest: Boolean = false): String =

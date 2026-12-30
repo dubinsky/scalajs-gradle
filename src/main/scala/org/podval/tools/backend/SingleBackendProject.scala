@@ -6,7 +6,6 @@ import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.gradle.api.tasks.{ScalaSourceDirectorySet, SourceSet}
 import org.podval.tools.build.{Backend, ScalaBinaryVersion}
 import org.podval.tools.nonjvm.ScalaCompiles
-import org.podval.tools.scalanative.ScalaNativeLinkTask
 import org.podval.tools.util.{Configurations, Extensions, Strings}
 import java.io.File
 
@@ -104,7 +103,6 @@ final class SingleBackendProject(
         )
       if !isRunningInIntelliJ then addAndScan()
       else IntelliJSharedSources.defer(project, shared, sharedSourceAttachments(shared))
-      ScalaNativeLinkTask.refreshSourceDirectories(project)
 
     // afterEvaluate throws once the project is evaluated.
     // The parent, and a share included before this backend, are already evaluated.

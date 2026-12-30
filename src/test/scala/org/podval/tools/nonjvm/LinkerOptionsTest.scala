@@ -284,8 +284,7 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       |}
       |""".stripMargin
 
-  // Derived conventions are stored in a nested afterEvaluate, after a build-script afterEvaluate.
-  // Capture the values in projectsEvaluated, then print the captured strings.
+  // Derived conventions are wired lazily; capture the values in projectsEvaluated, then print them.
   private def jsReport: String =
     """tasks.register('report')
       |gradle.projectsEvaluated {
@@ -322,7 +321,7 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       |    'SOURCE_DIRS ' + linked.sourceDirectories.files.size(),
       |    'SOURCE_NAMES ' + linked.sourceDirectories.files.collect { it.name }.sort().join(','),
       |    'COMPILE_OPTIONS ' + linked.compileOptions.get().join(','),
-      |    'OUTPUT ' + linked.outputFile.name,
+      |    'OUTPUT ' + linked.outputFile.asFile.get().name,
       |    'TEST_BUILD_TARGET ' + testLinked.buildTarget.get()
       |  ].join('\n').toString()
       |  tasks.named('report').configure {

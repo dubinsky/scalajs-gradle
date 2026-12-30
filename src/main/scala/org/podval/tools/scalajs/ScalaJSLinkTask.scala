@@ -1,14 +1,15 @@
 package org.podval.tools.scalajs
 
 import org.gradle.api.{NamedDomainObjectContainer, Project}
-import org.gradle.api.file.DirectoryProperty
-import org.gradle.api.provider.{ListProperty, Property}
+import org.gradle.api.file.{DirectoryProperty, RegularFileProperty}
+import org.gradle.api.provider.{ListProperty, MapProperty, Property, Provider}
 import org.gradle.api.tasks.{CacheableTask, Input, Internal, Nested, OutputDirectory, OutputFile}
-import org.podval.tools.nonjvm.{LinkTask, Named}
+import org.podval.tools.nonjvm.{LinkTask, TaskOption}
 import org.podval.tools.util.Tasks
 import java.io.File
+import java.util.WeakHashMap
 import java.util.concurrent.ConcurrentHashMap
-import scala.jdk.CollectionConverters.{ListHasAsScala, SeqHasAsJava, SetHasAsScala}
+import scala.jdk.CollectionConverters.{MapHasAsScala, SeqHasAsJava, SetHasAsScala}
 
 trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
   def moduleInitializers: Option[Seq[ModuleInitializer]]
@@ -40,49 +41,49 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
 
   @Input def getEsVersion: Property[String]
 
-  // Attached run/test tasks register their jsEnv providers here without overwriting each other.
+  // Attached run/test tasks register their jsEnv providers keyed by run task path without overwriting each other.
   // Only an incompatible combination (Node.js+DOM with moduleKind != NoModule) affects the cache key,
   // so toggling between Node.js and Node.js+DOM with NoModule reuses cached link output.
-  @Internal def getConsumerJsEnvs: ListProperty[String]
+  @Internal def getConsumerJsEnvs: MapProperty[String, String]
 
   private def hasDomConsumer: Boolean =
-    getConsumerJsEnvs.get.asScala.exists(_ == JSEnvKind.JSDOMNodeJS.name)
+    getConsumerJsEnvs.get.asScala.values.exists(_ == JSEnvKind.JSDOMNodeJS.name)
 
   @Input final def getHasInvalidJsEnv: Boolean =
     hasDomConsumer && ModuleKind(getModuleKind) != ModuleKind.NoModule
 
   @Internal def getIrCacheService: Property[ScalaJSIRCacheService]
 
-  // Declarative Provider[Directory] output for downstream Copy/Sync tasks.
+  // Declarative Provider[Directory] / Provider[RegularFile] outputs for downstream tasks.
   @OutputDirectory def getJsDirectory: DirectoryProperty
+  @OutputFile def getReportTextFile: RegularFileProperty
+  @OutputFile def getReportBinFile: RegularFileProperty
 
   // Legacy File accessor kept for backwards compatibility (e.g., `link.JSDirectory`).
   @Internal final def getJSDirectory: File = getJsDirectory.get.getAsFile
-  @OutputFile final def getReportTextFile: File = outputFile("linking-report.txt")
-  @OutputFile final def getReportBinFile : File = outputFile("linking-report.bin")
 
   final override def link: ScalaJSLink = ScalaJSLink(
     jsDirectory = getJSDirectory,
-    reportBinFile = getReportBinFile,
-    reportTextFile = getReportTextFile,
+    reportBinFile = getReportBinFile.get.getAsFile,
+    reportTextFile = getReportTextFile.get.getAsFile,
     settings = LinkerSettings(
       moduleKind = ModuleKind(getModuleKind),
-      useWebAssembly = UseWebAssembly(getUseWebAssembly),
-      useJSPI = UseJSPI(getUseJSPI),
+      useWebAssembly = ScalaJSOptions.useWebAssembly(getUseWebAssembly),
+      useJSPI = ScalaJSOptions.useJSPI(getUseJSPI),
       optimization = Optimization(getOptimization),
       moduleSplitStyle = ModuleSplitStyle(getModuleSplitStyle),
       esVersion = ESVersion(getEsVersion),
-      smallModulesFor = getSmallModulesFor.get.asScala.toList,
-      minify = Minify(getMinify),
-      sourceMap = SourceMap(getSourceMap),
-      checkIR = CheckIR(getCheckIR),
-      jsHeader = getJsHeader.get,
-      productionMode = ProductionMode(getProductionMode),
+      smallModulesFor = ScalaJSOptions.smallModulesFor(getSmallModulesFor),
+      minify = ScalaJSOptions.minify(getMinify),
+      sourceMap = ScalaJSOptions.sourceMap(getSourceMap),
+      checkIR = ScalaJSOptions.checkIR(getCheckIR),
+      jsHeader = ScalaJSOptions.jsHeader(getJsHeader),
+      productionMode = ScalaJSOptions.productionMode(getProductionMode),
       jsEnv = if hasDomConsumer then JSEnvKind.JSDOMNodeJS else JSEnvKind.NodeJS
     ),
     moduleInitializers = moduleInitializers,
     isTest = isTest,
-    prettyPrint = PrettyPrint(getPrettyPrint),
+    prettyPrint = ScalaJSOptions.prettyPrint(getPrettyPrint),
     runtimeClasspath = runtimeClasspath,
     irCacheService = Option(getIrCacheService.getOrNull),
     cacheKey = getPath,
@@ -90,65 +91,85 @@ trait ScalaJSLinkTask extends LinkTask[ScalaJSBackend.type]:
   )
 
 object ScalaJSLinkTask:
-  private val consumerJsEnvsKey: String = "org.podval.tools.scalajs.consumerJsEnvs"
+  // Per-project registry of link task name -> consumer jsEnv MapProperty, kept off project.ext so
+  // run/test tasks can register and unregister lazily without calling TaskProvider.configure inside
+  // another task's configure action.
+  private final class ConsumerRegistry(project: Project):
+    private val byLinkTask = new ConcurrentHashMap[String, MapProperty[String, String]]
+    private val byLinkProviders = new ConcurrentHashMap[String, ConcurrentHashMap[String, Provider[String]]]
+    private val attachedLink = new ConcurrentHashMap[String, String]
 
-  // Shared per-project map of link task name -> consumer jsEnv ListProperty, so run/test tasks
-  // can register their jsEnv lazily without calling TaskProvider.configure inside another task's configure action.
-  private[scalajs] def consumerJsEnvs(project: Project, linkTaskName: String): ListProperty[String] =
-    val extra = project.getExtensions.getExtraProperties
-    val map: ConcurrentHashMap[String, ListProperty[String]] =
-      if extra.has(consumerJsEnvsKey) then
-        extra.get(consumerJsEnvsKey).asInstanceOf[ConcurrentHashMap[String, ListProperty[String]]]
-      else
-        val created = new ConcurrentHashMap[String, ListProperty[String]]
-        extra.set(consumerJsEnvsKey, created)
+    def forLinkTask(linkTaskName: String): MapProperty[String, String] =
+      byLinkTask.computeIfAbsent(linkTaskName, _ => project.getObjects.mapProperty(classOf[String], classOf[String]))
+
+    def attach(runTaskPath: String, linkTaskName: String, jsEnv: Provider[String]): Unit = synchronized:
+      val previous: String = attachedLink.put(runTaskPath, linkTaskName)
+      if previous != null && previous != linkTaskName then
+        val prevProviders = byLinkProviders.get(previous)
+        if prevProviders != null then
+          prevProviders.remove(runTaskPath)
+          rebuild(previous)
+      byLinkProviders
+        .computeIfAbsent(linkTaskName, _ => new ConcurrentHashMap)
+        .put(runTaskPath, jsEnv)
+      rebuild(linkTaskName)
+
+    private def rebuild(linkTaskName: String): Unit =
+      val mapProperty = forLinkTask(linkTaskName)
+      mapProperty.set(java.util.Map.of())
+      val entries = byLinkProviders.get(linkTaskName)
+      if entries != null then
+        entries.forEach((path, jsEnv) => mapProperty.put(path, jsEnv))
+
+  private val consumerRegistries = new WeakHashMap[Project, ConsumerRegistry]
+
+  private def consumerRegistry(project: Project): ConsumerRegistry =
+    consumerRegistries.synchronized:
+      Option(consumerRegistries.get(project)).getOrElse:
+        val created = new ConsumerRegistry(project)
+        consumerRegistries.put(project, created)
         created
-    map.computeIfAbsent(linkTaskName, _ => project.getObjects.listProperty(classOf[String]))
+
+  private[scalajs] def attachConsumerJsEnv(
+    project: Project,
+    runTaskPath: String,
+    linkTaskName: String,
+    jsEnv: Provider[String]
+  ): Unit =
+    consumerRegistry(project).attach(runTaskPath, linkTaskName, jsEnv)
 
   def configureTasks(project: Project): Unit =
     val providers = project.getProviders
     val irCacheService = ScalaJSIRCacheService.register(project)
+    val registry = consumerRegistry(project)
+    val buildDir = project.getLayout.getBuildDirectory
     Tasks.configureEach(
       project,
       classOf[ScalaJSLinkTask],
       (task: ScalaJSLinkTask) =>
-        task.getConsumerJsEnvs.convention(consumerJsEnvs(project, task.getName))
-        task.getJsDirectory.convention(project.getLayout.getBuildDirectory.dir(s"tmp/${task.getName}/js"))
+        task.getConsumerJsEnvs.convention(registry.forLinkTask(task.getName))
+        task.getJsDirectory.convention(buildDir.dir(s"tmp/${task.getName}/js"))
+        task.getReportTextFile.convention(buildDir.file(s"tmp/${task.getName}/linking-report.txt"))
+        task.getReportBinFile.convention(buildDir.file(s"tmp/${task.getName}/linking-report.bin"))
         task.getIrCacheService.set(irCacheService)
         task.usesService(irCacheService)
         ModuleKind.convention(task.getModuleKind, providers)
         ModuleSplitStyle.convention(task.getModuleSplitStyle, providers)
         Optimization.convention(task.getOptimization, providers)
-        UseWebAssembly.convention(task.getUseWebAssembly, providers)
-        UseJSPI.convention(task.getUseJSPI, providers)
+        ScalaJSOptions.useWebAssembly.convention(task.getUseWebAssembly, providers)
+        ScalaJSOptions.useJSPI.convention(task.getUseJSPI, providers)
         ESVersion.convention(task.getEsVersion, providers)
-        PrettyPrint.convention(task.getPrettyPrint, providers)
-        SourceMap.convention(task.getSourceMap, providers)
-        JsHeader.convention(task.getJsHeader, providers)
-        Named.listConvention(
-          task.getSmallModulesFor,
-          providers,
-          gradlePropertyName = "org.podval.tools.scalajs.smallModulesFor",
-          envKey = Some("SCALAJS_SMALL_MODULES_FOR")
-        )
-    )
-    // The build script sets optimization after configureEach, including from afterEvaluate.
-    // Read it in the next NotifyAfterEvaluate batch, so Full still turns on minify, checkIR,
-    // and productionMode. An explicit value still wins.
-    project.afterEvaluate((_: Project) =>
-      project.afterEvaluate((_: Project) =>
-        val evaluated = project.getProviders
-        Tasks.configureEach(
-          project,
-          classOf[ScalaJSLinkTask],
-          (task: ScalaJSLinkTask) =>
-            val full = java.lang.Boolean.valueOf(task.getOptimization.get() == Optimization.Full.name)
-            val fallback = evaluated.provider(() => full)
-            CheckIR.convention(task.getCheckIR, evaluated, fallback)
-            ProductionMode.convention(task.getProductionMode, evaluated, fallback)
-            Minify.convention(task.getMinify, evaluated, fallback)
-        )
-      )
+        ScalaJSOptions.prettyPrint.convention(task.getPrettyPrint, providers)
+        ScalaJSOptions.sourceMap.convention(task.getSourceMap, providers)
+        ScalaJSOptions.jsHeader.convention(task.getJsHeader, providers)
+        ScalaJSOptions.smallModulesFor.convention(task.getSmallModulesFor, providers)
+        // Derived lazily from optimization so setting optimization in the build script or
+        // afterEvaluate turns on checkIR, productionMode, and minify unless overridden.
+        val isFullOptimization: Provider[Boolean] =
+          task.getOptimization.map(TaskOption.EqualsTransformer(Optimization.Full.name))
+        ScalaJSOptions.checkIR.convention(task.getCheckIR, providers, isFullOptimization)
+        ScalaJSOptions.productionMode.convention(task.getProductionMode, providers, isFullOptimization)
+        ScalaJSOptions.minify.convention(task.getMinify, providers, isFullOptimization)
     )
 
   @CacheableTask

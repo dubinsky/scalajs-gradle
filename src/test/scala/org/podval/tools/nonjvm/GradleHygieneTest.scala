@@ -96,6 +96,28 @@ class GradleHygieneTest extends AnyFlatSpec, Matchers:
     val second = project.build("link", "-PtestJsEnv=Node.js+DOM")
     second should include("> Task :link UP-TO-DATE")
 
+  it should "unregister a reassigned run task from the previous link task and keep project.ext clean" in:
+    val script =
+      """link {
+        |  moduleKind = 'ESModule'
+        |}
+        |tasks.register('linkDom', org.podval.tools.scalajs.ScalaJSLinkTask.Main) {
+        |  moduleKind = 'NoModule'
+        |}
+        |run {
+        |  jsEnv = 'Node.js+DOM'
+        |  linkTask = tasks.named('linkDom')
+        |}
+        |tasks.register('checkExt') {
+        |  def hasExt = project.extensions.extraProperties.has('org.podval.tools.scalajs.consumerJsEnvs')
+        |  doLast { println("HAS_EXT $hasExt") }
+        |}
+        |""".stripMargin
+    val project = write("js-reassigned-dom", "js", Seq(script))
+    writeMainSource(project)
+    project.build("checkExt") should include("HAS_EXT false")
+    project.build("link") should include("BUILD SUCCESSFUL")
+
   "Scala Native link" should "keep intermediates out of nativeDirectory and run cleanly with configuration cache" in:
     val script =
       """link {

@@ -1,14 +1,15 @@
 package org.podval.tools.scalanative
 
 import org.gradle.api.Project
-import org.gradle.api.file.ConfigurableFileCollection
-import org.gradle.api.provider.{ListProperty, Property}
-import org.gradle.api.tasks.{CacheableTask, Input, InputFiles, Internal, LocalState, Optional, OutputFile, PathSensitive, PathSensitivity}
-import org.podval.tools.nonjvm.{LinkTask, Named}
+import org.gradle.api.file.{ConfigurableFileCollection, Directory, RegularFile, RegularFileProperty}
+import org.gradle.api.provider.{ListProperty, Property, Provider}
+import org.gradle.api.tasks.{CacheableTask, Input, InputFiles, Internal, LocalState, Optional, OutputFile, PathSensitive, PathSensitivity, SourceSet}
+import org.podval.tools.nonjvm.{LinkTask, TaskOption}
 import org.podval.tools.util.{Configurations, Tasks}
 import java.io.File
 import java.util.Collections
-import scala.jdk.CollectionConverters.{ListHasAsScala, SeqHasAsJava, SetHasAsScala}
+import java.util.function.BiFunction
+import scala.jdk.CollectionConverters.{SeqHasAsJava, SetHasAsScala}
 
 trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   protected def mainClass: Option[String]
@@ -56,43 +57,53 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   @Internal final def getNativeDirectory: File = outputFile("out")
 
   // Scala Native's artifact path, without loading the native toolchain.
-  // getOutputFile is called while Gradle checks outputs, before the task action installs that toolchain.
-  @OutputFile final def getOutputFile: File =
-    val osName: String = getTargetOsName.get
-    File(
-      getNativeDirectory,
-      ScalaNativeLinkTask.outputFileName(
-        projectName = getProjectName.get,
-        modeName = Mode(getMode).name,
-        buildTarget = BuildTarget(getBuildTarget),
-        isTest = isTest,
-        osName = osName
-      )
-    )
+  // Wired lazily as a RegularFileProperty so downstream tasks inherit the link dependency via flatMap.
+  @OutputFile def getOutputFile: RegularFileProperty
 
   override lazy val link: ScalaNativeLink = ScalaNativeLink(
     lto = LTO(getLto),
     gc = GC(getGc),
-    optimize = Optimize(getOptimize),
+    optimize = ScalaNativeOptions.optimize(getOptimize),
     mode = Mode(getMode),
     multithreading = Multithreading(getMultithreading),
-    embedResources = EmbedResources(getEmbedResources),
+    embedResources = ScalaNativeOptions.embedResources(getEmbedResources),
     buildTarget = BuildTarget(getBuildTarget),
     sanitizer = Sanitizer(getSanitizer),
-    sourceLevelDebugging = SourceLevelDebugging(getSourceLevelDebugging),
-    compileOptions = getCompileOptions.get.asScala.toList,
-    linkingOptions = getLinkingOptions.get.asScala.toList,
+    sourceLevelDebugging = ScalaNativeOptions.sourceLevelDebugging(getSourceLevelDebugging),
+    compileOptions = ScalaNativeOptions.compileOptions(getCompileOptions),
+    linkingOptions = ScalaNativeOptions.linkingOptions(getLinkingOptions),
     baseDir = getWorkDirectory.toPath,
     projectName = getProjectName.get,
     mainClass = mainClass,
     isTest = isTest,
     classpath = runtimeClasspath.map(_.toPath),
     sourcesClasspath = getSourceDirectories.getFiles.asScala.toSeq.map(_.toPath),
-    outputFile = getOutputFile,
+    outputFile = getOutputFile.get.getAsFile,
     output = output
   )
 
 object ScalaNativeLinkTask:
+  // Named BiFunctions so Gradle's configuration cache can reload lazy outputFile providers on reuse.
+  private object StringPairBiFunction extends BiFunction[String, String, (String, String)]:
+    override def apply(first: String, second: String): (String, String) = (first, second)
+
+  private object StringTripleBiFunction extends BiFunction[(String, String), String, (String, String, String)]:
+    override def apply(pair: (String, String), third: String): (String, String, String) = (pair._1, pair._2, third)
+
+  private final class OutputFileNameBiFunction(isTest: Boolean)
+    extends BiFunction[(String, String, String), String, String]:
+    override def apply(triple: (String, String, String), osName: String): String =
+      outputFileName(
+        projectName = triple._1,
+        modeName = Mode.parse(triple._2).name,
+        buildTarget = BuildTarget.parse(triple._3),
+        isTest = isTest,
+        osName = osName
+      )
+
+  private object DirFileBiFunction extends BiFunction[Directory, String, RegularFile]:
+    override def apply(dir: Directory, name: String): RegularFile = dir.file(name)
+
   // Matches Config.artifactName in Scala Native 0.5.13. baseName is the module name.
   def outputFileName(
     projectName: String,
@@ -125,75 +136,59 @@ object ScalaNativeLinkTask:
       project,
       classOf[ScalaNativeLinkTask],
       (task: ScalaNativeLinkTask) =>
+        val isTest: Boolean = task.isTest
         Mode.convention(task.getMode, providers)
         LTO.convention(task.getLto, providers)
         GC.convention(task.getGc, providers)
-        Optimize.convention(task.getOptimize, providers)
+        ScalaNativeOptions.optimize.convention(task.getOptimize, providers)
         Multithreading.convention(task.getMultithreading, providers)
-        EmbedResources.convention(task.getEmbedResources, providers)
+        ScalaNativeOptions.embedResources.convention(task.getEmbedResources, providers)
         Sanitizer.convention(task.getSanitizer, providers)
-        SourceLevelDebugging.convention(task.getSourceLevelDebugging, providers)
-        Named.listConvention(
-          task.getCompileOptions,
-          providers,
-          gradlePropertyName = "org.podval.tools.scalanative.compileOptions",
-          envKey = None
-        )
-        Named.listConvention(
-          task.getLinkingOptions,
-          providers,
-          gradlePropertyName = "org.podval.tools.scalanative.linkingOptions",
-          envKey = None
-        )
+        ScalaNativeOptions.sourceLevelDebugging.convention(task.getSourceLevelDebugging, providers)
+        ScalaNativeOptions.compileOptions.convention(task.getCompileOptions, providers)
+        ScalaNativeOptions.linkingOptions.convention(task.getLinkingOptions, providers)
         task.getTargetOsName.set(providers.systemProperty("os.name").orElse(""))
         task.getProjectName.set(projectName)
+
+        // Derived lazily from mainClass so setting mainClass in the build script or afterEvaluate
+        // selects 'application' unless buildTarget is overridden.
+        // An empty string is absent, matching TaskOption: it falls through to library-dynamic.
+        task match
+          case main: Main =>
+            val inferredBuildTarget: Provider[String] = main.getMainClass
+              .map(TaskOption.NonEmptyChoiceTransformer(BuildTarget.Application.name, BuildTarget.LibraryDynamic.name))
+              .orElse(BuildTarget.LibraryDynamic.name)
+            BuildTarget.convention(task.getBuildTarget, providers, inferredBuildTarget)
+          case _ =>
+            BuildTarget.convention(task.getBuildTarget, providers)
+
+        val outDir: Provider[Directory] = project.getLayout.getBuildDirectory.dir(s"tmp/${task.getName}/out")
+        val fileName: Provider[String] =
+          task.getProjectName
+            .zip(task.getMode, StringPairBiFunction)
+            .zip(task.getBuildTarget, StringTripleBiFunction)
+            .zip(task.getTargetOsName, OutputFileNameBiFunction(isTest))
+        task.getOutputFile.convention(outDir.zip(fileName, DirFileBiFunction))
     )
-    // The build script sets mainClass after the plugin's configureEach action, including from
-    // afterEvaluate. Read it in the next NotifyAfterEvaluate batch. convention stores a plain
-    // value, and a Gradle property still wins.
-    // Version-specific roots on this project are added by an earlier afterEvaluate.
-    // Shared directories copied after that are filled in by refreshSourceDirectories.
-    project.afterEvaluate((_: Project) =>
-      project.afterEvaluate((_: Project) =>
-        val evaluatedProviders = project.getProviders
-        Tasks.configureEach(
-          project,
-          classOf[ScalaNativeLinkTask],
-          (task: ScalaNativeLinkTask) =>
-            BuildTarget.convention(
-              task.getBuildTarget,
-              evaluatedProviders,
-              evaluatedProviders.provider(() => inferredBuildTargetName(task))
-            )
-        )
-        refreshSourceDirectories(project)
+
+    // Populate sourceDirectories once all projects (including shared source projects) have evaluated,
+    // using lazy configureEach so non-realized tasks (e.g., on `./gradlew help`) stay untouched
+    // and the stored file collection contains only plain Files for configuration-cache compatibility.
+    project.getGradle.projectsEvaluated(_ =>
+      Tasks.configureEach(
+        project,
+        classOf[ScalaNativeLinkTask],
+        (task: ScalaNativeLinkTask) =>
+          val sourceSet: SourceSet = Configurations.sourceSet(project, task.isTest)
+          val resources: Set[File] = sourceSet.getResources.getSrcDirs.asScala.toSet
+          val languageDirs: java.util.List[File] =
+            (sourceSet.getAllSource.getSrcDirs.asScala.toSet -- resources).toList.asJava
+          val enabled: Boolean = task.getSourceLevelDebugging.get()
+          task.getSourceDirectories.setFrom(if enabled then languageDirs else Collections.emptyList[File]())
       )
     )
 
-  // Shared sources can be attached after this project's afterEvaluate, when that
-  // shared project is evaluated later. Replace the list so source-level debugging
-  // sees those directories.
-  def refreshSourceDirectories(project: Project): Unit =
-    Tasks.configureEach(
-      project,
-      classOf[ScalaNativeLinkTask],
-      (task: ScalaNativeLinkTask) =>
-        val sourceSet = Configurations.sourceSet(project, task.isTest)
-        val resources = sourceSet.getResources.getSrcDirs.asScala.toSet
-        val languageDirs: java.util.List[File] =
-          (sourceSet.getAllSource.getSrcDirs.asScala.toSet -- resources).toList.asJava
-        val enabled: Boolean = task.getSourceLevelDebugging.get()
-        task.getSourceDirectories.setFrom(if enabled then languageDirs else Collections.emptyList[File]())
-    )
-
-  private def inferredBuildTargetName(task: ScalaNativeLinkTask): String = task match
-    case main: Main =>
-      if presentMainClass(main.getMainClass).isDefined then BuildTarget.Application.name
-      else BuildTarget.LibraryDynamic.name
-    case _ =>
-      BuildTarget.Application.name
-
-  // An empty string is absent, matching Named: it falls through to library-dynamic.
+  // An empty string is absent, matching TaskOption: it falls through to library-dynamic.
   private def presentMainClass(property: Property[String]): Option[String] =
     Option(property.getOrNull).filter(_.nonEmpty)
 

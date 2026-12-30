@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- **Breaking:** Change `ScalaNativeLinkTask.getOutputFile` (and `ScalaJSLinkTask.getReportTextFile` /
+  `getReportBinFile`) from `File` to Gradle `RegularFileProperty`, enabling declarative `flatMap` task wiring
+  (for example, `from tasks.named('link').flatMap { it.outputFile }`) and automatic dependency replacement when
+  reassigning `run.linkTask = ...`.
+- Introduce `TaskOption` and `OptionNamespace` to conduct task conventions lazily without double `afterEvaluate`
+  callbacks, consolidate the 12 scalar link-option companions into `ScalaJSOptions` / `ScalaNativeOptions`,
+  replace `NonJvmBackend.assignLinkTask` casts with abstract task type members, and move Scala.js consumer
+  `jsEnv` tracking off `project.ext` into a per-project registry that unregisters reassigned run tasks.
 - Fix concurrency, UTF-8 streaming, and mutation regressions: serialize same-JVM parallel `Installer` locks with a
   per-path `ReentrantLock` before `FileChannel.lock()`, close `HttpClient` and preserve download error causes /
   `InterruptedException`, keep `CallbackOutputStream` buffering across `flush()` chunks until newline or `close()`,

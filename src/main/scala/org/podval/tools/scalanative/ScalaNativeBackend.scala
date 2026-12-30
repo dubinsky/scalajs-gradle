@@ -26,6 +26,11 @@ object ScalaNativeBackend extends NonJvmBackend(
     super.apply(project, jvmPluginServices, isRunningInIntelliJ)
     ScalaNativeLinkTask.configureTasks(project)
 
+  override protected type MainLink     = ScalaNativeLinkTask.Main
+  override protected type TestLink     = ScalaNativeLinkTask.Test
+  override protected type MainRun      = ScalaNativeRunTask .Main
+  override protected type TestTaskType = ScalaNativeRunTask .Test
+
   override protected def linkTaskClass    : Class[ScalaNativeLinkTask.Main] = classOf[ScalaNativeLinkTask.Main]
   override protected def testLinkTaskClass: Class[ScalaNativeLinkTask.Test] = classOf[ScalaNativeLinkTask.Test]
   override protected def runTaskClass     : Class[ScalaNativeRunTask .Main] = classOf[ScalaNativeRunTask .Main]

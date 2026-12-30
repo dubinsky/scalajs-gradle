@@ -1,17 +1,16 @@
 package org.podval.tools.scalajs
 
-import org.gradle.api.Project
-import org.gradle.api.file.{DirectoryProperty, RegularFileProperty}
-import org.gradle.api.provider.{ListProperty, MapProperty, Property}
+import org.gradle.api.{Project, Transformer}
+import org.gradle.api.file.{Directory, DirectoryProperty, RegularFile, RegularFileProperty}
+import org.gradle.api.provider.{ListProperty, MapProperty, Property, Provider}
 import org.gradle.api.tasks.{CacheableTask, Input, InputDirectory, InputFile, Optional, PathSensitive, PathSensitivity, TaskProvider}
 import org.gradle.work.DisableCachingByDefault
 import org.podval.tools.node.NodeProjectTask
 import org.podval.tools.nonjvm.RunTask
 import org.podval.tools.util.Tasks
 import scala.jdk.CollectionConverters.{ListHasAsScala, MapHasAsScala}
-import scala.reflect.ClassTag
 
-trait ScalaJSRunTask[L <: ScalaJSLinkTask : ClassTag] extends RunTask[ScalaJSBackend.type, L] with NodeProjectTask:
+trait ScalaJSRunTask[L <: ScalaJSLinkTask] extends RunTask[ScalaJSBackend.type, L] with NodeProjectTask:
   @Input def getJsEnv: Property[String]
 
   @Input @Optional def getNodeArgs: ListProperty[String]
@@ -33,13 +32,13 @@ trait ScalaJSRunTask[L <: ScalaJSLinkTask : ClassTag] extends RunTask[ScalaJSBac
   def getLinkedReportBin: RegularFileProperty
 
   final override def acceptLinkTask(provider: TaskProvider[L]): Unit =
-    getLinkedModuleKind.set(provider.flatMap((link: L) => link.getModuleKind))
-    getLinkedUseWebAssembly.set(provider.flatMap((link: L) => link.getUseWebAssembly))
-    getLinkedJsDirectory.set(provider.flatMap((link: L) => link.getJsDirectory))
-    getLinkedReportBin.fileProvider(provider.map((link: L) => link.getReportBinFile))
+    getLinkedModuleKind.set(provider.flatMap(ScalaJSRunTask.ModuleKindExtractor))
+    getLinkedUseWebAssembly.set(provider.flatMap(ScalaJSRunTask.UseWebAssemblyExtractor))
+    getLinkedJsDirectory.set(provider.flatMap(ScalaJSRunTask.JsDirectoryExtractor))
+    getLinkedReportBin.set(provider.flatMap(ScalaJSRunTask.ReportBinExtractor))
     // Register this consumer's jsEnv lazily on the link task without overwriting other consumers,
-    // so Node.js+DOM with a module kind other than NoModule fails at link time.
-    ScalaJSLinkTask.consumerJsEnvs(getProject, provider.getName).add(getJsEnv)
+    // and unregister any previously attached link task when linkTask is reassigned.
+    ScalaJSLinkTask.attachConsumerJsEnv(getProject, getPath, provider.getName, getJsEnv)
 
   final override protected def run: ScalaJSRun = ScalaJSRun(
     jsEnvKind = JSEnvKind(getJsEnv),
@@ -47,13 +46,26 @@ trait ScalaJSRunTask[L <: ScalaJSLinkTask : ClassTag] extends RunTask[ScalaJSBac
     jsDirectory = getLinkedJsDirectory.get.getAsFile,
     reportBinFile = getLinkedReportBin.get.getAsFile,
     moduleKind = ModuleKind(getLinkedModuleKind),
-    useWebAssembly = UseWebAssembly(getLinkedUseWebAssembly),
+    useWebAssembly = ScalaJSOptions.useWebAssembly(getLinkedUseWebAssembly),
     environment = runEnvironment,
     nodeArgs = getNodeArgs.get.asScala.toList,
     output = output
   )
 
 object ScalaJSRunTask:
+  // Named Transformers so Gradle's configuration cache can reload lazy flatMap providers on reuse.
+  private object ModuleKindExtractor extends Transformer[Provider[String], ScalaJSLinkTask]:
+    override def transform(link: ScalaJSLinkTask): Provider[String] = link.getModuleKind
+
+  private object UseWebAssemblyExtractor extends Transformer[Provider[Boolean], ScalaJSLinkTask]:
+    override def transform(link: ScalaJSLinkTask): Provider[Boolean] = link.getUseWebAssembly
+
+  private object JsDirectoryExtractor extends Transformer[Provider[Directory], ScalaJSLinkTask]:
+    override def transform(link: ScalaJSLinkTask): Provider[Directory] = link.getJsDirectory
+
+  private object ReportBinExtractor extends Transformer[Provider[RegularFile], ScalaJSLinkTask]:
+    override def transform(link: ScalaJSLinkTask): Provider[RegularFile] = link.getReportBinFile
+
   def configureTasks(project: Project): Unit = Tasks.configureEach(
     project,
     classOf[ScalaJSRunTask[?]],

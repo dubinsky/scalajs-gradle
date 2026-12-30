@@ -1,6 +1,6 @@
 package org.podval.tools.scalanative
 
-import org.podval.tools.nonjvm.Named
+import org.podval.tools.nonjvm.{Named, TaskOption}
 
 enum Multithreading(name: String) extends Named(name) derives CanEqual:
   case Detect extends Multithreading("detect")
@@ -12,9 +12,10 @@ enum Multithreading(name: String) extends Named(name) derives CanEqual:
     case Multithreading.True   => Some(true)
     case Multithreading.False  => Some(false)
 
-object Multithreading extends Named.Companion[Multithreading](
+object Multithreading extends TaskOption.EnumOption[Multithreading](
   "Multithreading",
-  gradlePropertyName = Some("org.podval.tools.scalanative.multithreading")
+  ScalaNativeOptions.namespace,
+  property = "multithreading"
 ):
   override def default: Multithreading = Detect
   override def all: Seq[Multithreading] = values.toSeq

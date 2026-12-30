@@ -1,17 +1,17 @@
 package org.podval.tools.scalanative
 
-import org.gradle.api.file.{DirectoryProperty, RegularFileProperty}
-import org.gradle.api.provider.{ListProperty, MapProperty}
+import org.gradle.api.Transformer
+import org.gradle.api.file.{DirectoryProperty, RegularFile, RegularFileProperty}
+import org.gradle.api.provider.{ListProperty, MapProperty, Provider}
 import org.gradle.api.tasks.{CacheableTask, Input, InputFile, Internal, Optional, PathSensitive, PathSensitivity, TaskProvider}
 import org.gradle.api.tasks.options.Option as CliOption
 import org.gradle.work.DisableCachingByDefault
 import org.podval.tools.nonjvm.RunTask
 import org.podval.tools.util.Strings
 import scala.jdk.CollectionConverters.{ListHasAsScala, MapHasAsScala, SeqHasAsJava}
-import scala.reflect.ClassTag
 import java.io.File
 
-trait ScalaNativeRunTask[L <: ScalaNativeLinkTask : ClassTag] extends RunTask[ScalaNativeBackend.type, L]:
+trait ScalaNativeRunTask[L <: ScalaNativeLinkTask] extends RunTask[ScalaNativeBackend.type, L]:
   @InputFile
   @PathSensitive(PathSensitivity.RELATIVE)
   def getLinkedBinary: RegularFileProperty
@@ -21,7 +21,7 @@ trait ScalaNativeRunTask[L <: ScalaNativeLinkTask : ClassTag] extends RunTask[Sc
   protected def programWorkingDir: Option[File] = None
 
   final override def acceptLinkTask(provider: TaskProvider[L]): Unit =
-    getLinkedBinary.fileProvider(provider.map((link: L) => link.getOutputFile))
+    getLinkedBinary.set(provider.flatMap(ScalaNativeRunTask.OutputFileExtractor))
 
   final override protected def run: ScalaNativeRun =
     ScalaNativeRun(
@@ -33,6 +33,10 @@ trait ScalaNativeRunTask[L <: ScalaNativeLinkTask : ClassTag] extends RunTask[Sc
     )
 
 object ScalaNativeRunTask:
+  // Named Transformer so Gradle's configuration cache can reload lazy flatMap providers on reuse.
+  private object OutputFileExtractor extends Transformer[Provider[RegularFile], ScalaNativeLinkTask]:
+    override def transform(link: ScalaNativeLinkTask): Provider[RegularFile] = link.getOutputFile
+
   @DisableCachingByDefault(because = "Runs the linked native binary.")
   abstract class Main extends RunTask.Main[ScalaNativeBackend.type, ScalaNativeLinkTask.Main] with ScalaNativeRunTask[ScalaNativeLinkTask.Main]:
     @Input @Optional def getArgs: ListProperty[String]
