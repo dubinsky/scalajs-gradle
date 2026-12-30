@@ -54,13 +54,13 @@ trait Installer[T] extends Dependency:
     version: Option[Version],
     gradleUserHomeDir: File,
     installRoot: Option[File] = None,
-    systemNode: Option[T] = None,
+    systemInstallation: Option[T] = None,
     output: Output
   ): T = get(
     version = version,
     gradleUserHomeDir = gradleUserHomeDir,
     installRoot = installRoot,
-    systemNode = systemNode,
+    systemInstallation = systemInstallation,
     output = output,
     ifDoesNotExist = (dependencyWithVersion, _) => output.abort(s"Needed dependency does not exist: $dependencyWithVersion")
   )
@@ -71,7 +71,7 @@ trait Installer[T] extends Dependency:
     version: Option[Version],
     gradleUserHomeDir: File,
     installRoot: Option[File],
-    systemNode: Option[T],
+    systemInstallation: Option[T],
     archiveOperations: ArchiveOperations,
     fileSystemOperations: FileSystemOperations,
     output: Output
@@ -79,7 +79,7 @@ trait Installer[T] extends Dependency:
     version = version,
     gradleUserHomeDir = gradleUserHomeDir,
     installRoot = installRoot,
-    systemNode = systemNode,
+    systemInstallation = systemInstallation,
     output = output,
     ifDoesNotExist = (dependencyWithVersion, result) =>
       val depth: Int = archiveSubdirectoryPath(dependencyWithVersion.version.nonCompound).size
@@ -110,7 +110,7 @@ trait Installer[T] extends Dependency:
     version: Option[Version],
     gradleUserHomeDir: File,
     installRoot: Option[File] = None,
-    systemNode: Option[T] = None,
+    systemInstallation: Option[T] = None,
     output: Output,
     ifDoesNotExist: (DependencyVersion, T) => Unit
   ): T =
@@ -130,7 +130,7 @@ trait Installer[T] extends Dependency:
       else ifDoesNotExist(dependencyVersion, result)
       result
 
-    val usableSystem: Option[T] = systemNode.filter(exists)
+    val usableSystem: Option[T] = systemInstallation.filter(exists)
     
     version
       .map(getInternal)

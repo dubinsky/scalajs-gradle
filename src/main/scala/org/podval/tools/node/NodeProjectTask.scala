@@ -46,7 +46,7 @@ trait NodeProjectTask extends RunnerTask:
         version = Version(getVersion),
         gradleUserHomeDir = getGradleUserHomeDir.get,
         installRoot = installRootOption,
-        systemNode = systemNodeOption,
+        systemInstallation = systemNodeOption,
         output = output
       )
       .nodeProject(
