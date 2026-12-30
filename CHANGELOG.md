@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Fix test filter wildcard matching: match leading-wildcard class patterns (`*IntegTest`, `*.SomeClass`,
+  `org.foo.*FooTest*`, `excludeTestsMatching '*SlowTest'`) against the actual class name instead of matching
+  every class, treat mid-pattern method wildcards (`foo*bar`) and `**` as suite matches instead of literal test
+  names, and guard empty class or method inputs.
 - **Breaking:** Change `ScalaNativeLinkTask.getOutputFile` (and `ScalaJSLinkTask.getReportTextFile` /
   `getReportBinFile`) from `File` to Gradle `RegularFileProperty`, enabling declarative `flatMap` task wiring
   (for example, `from tasks.named('link').flatMap { it.outputFile }`) and automatic dependency replacement when
