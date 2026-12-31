@@ -50,6 +50,7 @@ final class ScalaNativeLink(
         .withEmbedResources(embedResources)
         .withSanitizer(ScalaNativeLink.toNative(sanitizer))
       // sourcesClassPath unpacks jars only. Project directories go on customSourceRoots.
+      // Dependency sources jars are not resolved.
       if sourceLevelDebugging then
         configured.withSourceLevelDebuggingConfig(
           SourceLevelDebuggingConfig.enabled.withCustomSourceRoots(sourcesClasspath)
@@ -58,7 +59,7 @@ final class ScalaNativeLink(
 
     Config.empty
       .withClassPath(classpath)
-      .withSourcesClassPath(sourcesClasspath)
+      .withSourcesClassPath(Seq.empty)
       .withBaseDir(baseDir)
       .withModuleName(moduleName)
       .withMainClass(mainClassEffective)

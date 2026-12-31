@@ -28,18 +28,6 @@ abstract class WithProject(val project: Project):
          |set Scala version on the Scala plugin's extension instead: `scala.scalaVersion=...`""".stripMargin
     ))
 
-  final def setScalaVersion(version: ScalaVersion): Unit = findScalaExtension
-    .getOrElse(error("Scala plugin extension is missing"))
-    .getScalaVersion
-    .set(version.toString)
-
-  // A child build script that already assigned scala.scalaVersion keeps that value.
-  final def setScalaVersionIfAbsent(version: ScalaVersion): Unit =
-    val property = findScalaExtension
-      .getOrElse(error("Scala plugin extension is missing"))
-      .getScalaVersion
-    if !property.isPresent then property.set(version.toString)
-
   private def findScalaVersion: Option[ScalaVersion] = findScalaExtension
     .map(_.getScalaVersion)
     .flatMap(Version(_))

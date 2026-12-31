@@ -345,6 +345,8 @@ A Scala 2.13 subproject cannot depend on a Scala 3 subproject.
 On a mixed build, use one mixed parent per Scala version.
 `include 'v3', 'v213'` and then `scalaBackend.includeBackendProjects()`.
 The Scala version is set on the parent and propagated.
+Set it in the parent build script, or in an `afterEvaluate` block written in that same build script.
+If the parent calls `evaluationDependsOnChildren()`, set `scala.scalaVersion` before that call.
 A backend project may set its own `scala.scalaVersion`. That backend then compiles only the
 version-specific roots for its own Scala version.
 Directory names stay `js`, `jvm`, `native`, and `shared`.
@@ -764,7 +766,7 @@ In this mode, plugin:
 
 - applies itself to subprojects, backend-specific and shared (so there is no need to apply it manually in the
   subproject's `build.gradle`)
-- propagates the Scala version set in the overall project's `build.gradle` to subprojects (so there is no need to set it
+- propagates the Scala version set in the overall project's `build.gradle`, or in that project's `afterEvaluate`, to subprojects (so there is no need to set it
   manually in the subproject's `build.gradle`)
 - configures appropriate backend for each of the backend-specific subprojects
 - disables all source and archive tasks and unregisters all Scala sources in the overall project
@@ -1472,7 +1474,9 @@ otherwise.
 `library-static` writes `lib<project>-<mode>.a`, or `<project>-<mode>.lib` on Windows.
 `library-dynamic` writes `lib<project>-<mode>.so`, `.dylib` on macOS, or `.dll` on Windows.
 A test adds `-test` before the extension.
-`sourceLevelDebugging` passes `SourceLevelDebuggingConfig.enabled` and the task's Scala and Java source directories as custom source roots.
+`sourceLevelDebugging` passes `SourceLevelDebuggingConfig.enabled` and this project's Scala and Java source directories as custom source roots.
+`link` uses the main directories. `linkTest` uses the main directories and then the test directories.
+The directories are sorted. Dependency sources jars are not mapped.
 Those directories are a task input only when the flag is true.
 
 A value set on the task wins.

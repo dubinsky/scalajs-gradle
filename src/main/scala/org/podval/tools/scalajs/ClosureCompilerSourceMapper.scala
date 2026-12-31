@@ -12,18 +12,32 @@ import scala.util.Using
 import scala.util.matching.Regex
 
 final class ClosureCompilerSourceMapper(sourceMapFile: File) extends SourceMapper:
-  private var consumer: Option[SourceMapConsumerV3] = None
+  // Published after parse. Lookups read this field; Closure Compiler v20240317
+  // getMappingForLine only reads the lists parse built.
+  @volatile private var consumer: SourceMapConsumerV3 = null
+  @volatile private var parseFailed: Boolean = false
+  private val lock: Object = new Object
 
   override protected def getMapping(line: Int, column: Int): Option[SourceMapper.SourceLocation] =
-    if !sourceMapFile.isFile then None
+    if !sourceMapFile.isFile || parseFailed then None
     else
-      if consumer.isEmpty then
-        val result: SourceMapConsumerV3 = new SourceMapConsumerV3
-        result.parse(Files.read(sourceMapFile).mkString("\n"))
-        consumer = Some(result)
+      val parsed: SourceMapConsumerV3 = parsedConsumer()
+      if parsed == null then None
+      else Option(parsed.getMappingForLine(line, column)).map(ClosureCompilerSourceMapper.toSourceLocation)
 
-      Option(consumer.get.getMappingForLine(line, column))
-        .map(ClosureCompilerSourceMapper.toSourceLocation)
+  private def parsedConsumer(): SourceMapConsumerV3 =
+    val current: SourceMapConsumerV3 = consumer
+    if current != null || parseFailed then current
+    else lock.synchronized:
+      if consumer == null && !parseFailed then
+        try
+          val result: SourceMapConsumerV3 = new SourceMapConsumerV3
+          result.parse(Files.read(sourceMapFile).mkString("\n"))
+          consumer = result
+        catch
+          case _: com.google.debugging.sourcemap.SourceMapParseException =>
+            parseFailed = true
+      consumer
 
 object ClosureCompilerSourceMapper:
   private val SourceMappingUrl: Regex = "^//# sourceMappingURL=(.+)$".r
@@ -39,9 +53,9 @@ object ClosureCompilerSourceMapper:
           .takeWhile(_ != null)
           .foldLeft(Option.empty[String]): (last, line) =>
             line match
-              case SourceMappingUrl(raw) => Some(raw)
+              case SourceMappingUrl(raw) => Some(raw.trim)
               case _ => last
-    lastUrl.flatMap(localFile(base, _))
+    lastUrl.filter(_.nonEmpty).flatMap(localFile(base, _))
 
   private def directoryUri(directory: File): URI =
     val uri: URI = directory.getAbsoluteFile.toURI

@@ -4,12 +4,13 @@ import org.gradle.api.Project
 import org.gradle.api.file.{ConfigurableFileCollection, Directory, RegularFile, RegularFileProperty}
 import org.gradle.api.provider.{ListProperty, Property, Provider}
 import org.gradle.api.tasks.{CacheableTask, Input, InputFiles, Internal, LocalState, Optional, OutputFile, PathSensitive, PathSensitivity, SourceSet}
+import org.podval.tools.backend.{BackendExtension, BackendLayout, IntelliJIdea, IntelliJSharedSources, SingleBackendProject}
 import org.podval.tools.nonjvm.{LinkTask, TaskOption}
-import org.podval.tools.util.{Configurations, Tasks}
+import org.podval.tools.util.{Configurations, Extensions, Files, Projects, Strings, Tasks}
 import java.io.File
 import java.util.Collections
 import java.util.function.BiFunction
-import scala.jdk.CollectionConverters.{SeqHasAsJava, SetHasAsScala}
+import scala.jdk.CollectionConverters.{MapHasAsScala, SeqHasAsJava, SetHasAsScala}
 
 trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   protected def mainClass: Option[String]
@@ -201,14 +202,61 @@ object ScalaNativeLinkTask:
         project,
         classOf[ScalaNativeLinkTask],
         (task: ScalaNativeLinkTask) =>
-          val sourceSet: SourceSet = Configurations.sourceSet(project, task.isTest)
-          val resources: Set[File] = sourceSet.getResources.getSrcDirs.asScala.toSet
-          val languageDirs: java.util.List[File] =
-            (sourceSet.getAllSource.getSrcDirs.asScala.toSet -- resources).toList.asJava
+          val languageDirs: java.util.List[File] = ScalaNativeLinkTask.languageDirectories(project, task.isTest).asJava
           val enabled: Boolean = task.getSourceLevelDebugging.get()
           task.getSourceDirectories.setFrom(if enabled then languageDirs else Collections.emptyList[File]())
       )
     )
+
+  // link uses main. linkTest uses main and then test, including shared directories that
+  // IntelliJ mode leaves off the backend source set. Sorted so Set and readdir order do not matter.
+  private[scalanative] def languageDirectories(project: Project, isTest: Boolean): Seq[File] =
+    val own: Seq[File] =
+      languageDirectories(Configurations.mainSourceSet(project)) ++
+      (if isTest then languageDirectories(Configurations.testSourceSet(project)) else Seq.empty)
+    val shared: Seq[File] =
+      if !IntelliJIdea.runningIn(project.getProviders) then Seq.empty
+      else sharedLanguageDirectories(project, isTest)
+    (own ++ shared).distinct.sortBy(_.getAbsolutePath)
+
+  private def languageDirectories(sourceSet: SourceSet): Seq[File] =
+    val resources: Set[File] = sourceSet.getResources.getSrcDirs.asScala.toSet
+    sourceSet.getAllSource.getSrcDirs.asScala.toSeq.filterNot(resources.contains)
+
+  private def sharedLanguageDirectories(project: Project, isTest: Boolean): Seq[File] =
+    val extension = BackendExtension.get(project)
+    val version = extension.getScalaLibrary.scalaVersion.version
+    val versionSuffixes: Seq[String] = 1.to(version.length).map(version.take).map(_.toString)
+    sharedProjects(project, extension.getBackend).flatMap: shared =>
+      val sourceSets =
+        Seq(Configurations.mainSourceSet(shared)) ++
+        (if isTest then Seq(Configurations.testSourceSet(shared)) else Seq.empty)
+      sourceSets.flatMap: sourceSet =>
+        val scalaDirs = IntelliJSharedSources.directories(
+          Extensions.getByType(sourceSet, classOf[org.gradle.api.tasks.ScalaSourceDirectorySet])
+        )
+        matchingScalaDirectories(scalaDirs, versionSuffixes) ++ sourceSet.getJava.getSrcDirs.asScala.toSeq
+      .distinct
+
+  private def matchingScalaDirectories(
+    directories: Seq[File],
+    versionSuffixes: Seq[String]
+  ): Seq[File] =
+    val plain: Seq[File] = directories.filterNot(SingleBackendProject.isVersionSpecific)
+    val matching: Seq[File] = directories
+      .flatMap(directory => Option(directory.getParentFile))
+      .distinct
+      .flatMap(Files.listDirectories)
+      .filter: file =>
+        Strings.detectPrefix(file.getName, "scala-").exists(versionSuffixes.contains)
+    (plain ++ matching).distinct
+
+  private def sharedProjects(project: Project, backend: org.podval.tools.build.Backend): Seq[Project] =
+    Option(project.getParent).toSeq.flatMap: parent =>
+      val named = parent.getChildProjects.asScala.values.toSeq.filter: sibling =>
+        BackendLayout.sharedBackends(Projects.projectDirName(sibling)).exists(_.contains(backend))
+      val parentShare = Option.when(File(parent.getProjectDir, "src").exists)(parent).toSeq
+      (named ++ parentShare).distinct
 
   // An empty string is absent, matching TaskOption: it falls through to library-dynamic.
   private def presentMainClass(property: Property[String]): Option[String] =
