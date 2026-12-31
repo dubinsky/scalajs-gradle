@@ -1,6 +1,6 @@
 package org.podval.tools.backend
 
-import groovy.lang.Closure
+import groovy.lang.{Closure, DelegatesTo}
 import org.gradle.api.{Project, Transformer}
 import org.gradle.api.provider.Property
 import org.podval.tools.build.{Artifact, Backend, DependencyVersion, ScalaDependency, ScalaLibrary,
@@ -130,7 +130,7 @@ abstract class BackendExtension @Inject(
     group: String,
     artifact: String,
     version: String,
-    configure: BackendExtension.Configure
+    @DelegatesTo(classOf[ScalaDependency]) configure: BackendExtension.Configure
   ): String =
     withVersion(group, artifact, version, identity, closureResult(configure), getScalaLibrary).dependencyNotation
 
@@ -151,7 +151,7 @@ abstract class BackendExtension @Inject(
     group: String,
     artifact: String,
     version: String,
-    configure: BackendExtension.Configure
+    @DelegatesTo(classOf[ScalaDependency]) configure: BackendExtension.Configure
   ): String =
     withVersion(group, artifact, version, _.jvm, closureResult(configure), getPluginScalaLibrary).dependencyNotation
 

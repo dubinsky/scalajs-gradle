@@ -90,7 +90,7 @@ object TestClassRun:
     names
 
   // Worker code runs on the project's Scala library, which may be 2.12.
-  // Keep this parser on while-loops and String slices, matching Scala212Collections.
+  // Parse with java.lang.String methods. Scala 2.12 has no scala.collection.StringOps.
   private def readFields(string: String, count: Int): Array[String] =
     val result: Array[String] = new Array[String](count)
     var rest: String = string
@@ -100,17 +100,28 @@ object TestClassRun:
       result(i) = field._1
       rest = field._2
       i = i + 1
-    if rest.nonEmpty then
+    if !rest.isEmpty then
       throw IllegalArgumentException(s"Trailing TestClassRun data: $rest")
     result
 
   private def readField(string: String): (String, String) =
-    val digits: String = string.takeWhile(ch => ch >= '0' && ch <= '9')
-    val afterDigits: String = string.drop(digits.length)
-    if digits.isEmpty || !afterDigits.startsWith(":") then
+    val colon: Int = string.indexOf(':')
+    if colon <= 0 then
       throw IllegalArgumentException(s"Invalid TestClassRun field: $string")
-    val length: Int = digits.toInt
-    val body: String = afterDigits.drop(1)
+    val digits: String = string.substring(0, colon)
+    if !allDigits(digits) then
+      throw IllegalArgumentException(s"Invalid TestClassRun field: $string")
+    val length: Int = Integer.parseInt(digits)
+    val body: String = string.substring(colon + 1)
     if body.length < length then
       throw IllegalArgumentException(s"Truncated TestClassRun field: $string")
-    (body.take(length), body.drop(length))
+    (body.substring(0, length), body.substring(length))
+
+  private def allDigits(digits: String): Boolean =
+    var i: Int = 0
+    var ok: Boolean = !digits.isEmpty
+    while ok && i < digits.length do
+      val ch: Char = digits.charAt(i)
+      ok = ch >= '0' && ch <= '9'
+      i = i + 1
+    ok

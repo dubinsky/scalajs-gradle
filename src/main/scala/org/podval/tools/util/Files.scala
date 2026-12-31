@@ -37,8 +37,9 @@ object Files:
     if segments.isEmpty then directory
     else fileSeq(File(directory, segments.head), segments.tail)
 
+  // File.listFiles order depends on the filesystem. Sort by name so callers see a stable order.
   def listDirectories(directory: File): Seq[File] = Option(directory.listFiles)
-    .map(_.toSeq.filter(_.isDirectory))
+    .map(_.toSeq.filter(_.isDirectory).sortBy(_.getName))
     .getOrElse(Seq.empty)
 
   def write(
