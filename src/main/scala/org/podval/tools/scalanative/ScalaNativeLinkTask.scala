@@ -47,9 +47,6 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
 
   @Input def getProjectName: Property[String]
 
-  // Used only to name the binary. ProviderFactory.systemProperty keeps it a configuration-cache input.
-  @Input def getTargetOsName: Property[String]
-
   // Clang intermediates (.ll, .o) live here so they stay out of the Gradle build cache
   // and out of ScalaNativeRunTask's input fingerprinting.
   @LocalState final def getWorkDirectory: File = outputFile("work")
@@ -99,28 +96,30 @@ object ScalaNativeLinkTask:
 
   private final class OutputFileNameBiFunction(isTest: Boolean)
     extends BiFunction[(String, String, String), String, String]:
-    override def apply(triple: (String, String, String), osName: String): String =
+    override def apply(triple: (String, String, String), clangTriple: String): String =
       outputFileName(
         projectName = triple._1,
         modeName = Mode.parse(triple._2).name,
         buildTarget = BuildTarget.parse(triple._3),
         isTest = isTest,
-        osName = osName
+        triple = clangTriple
       )
 
   private object DirFileBiFunction extends BiFunction[Directory, String, RegularFile]:
     override def apply(dir: Directory, name: String): RegularFile = dir.file(name)
 
-  // Matches Config.artifactName in Scala Native 0.5.13. baseName is the module name.
+  // Matches Config.artifactName in Scala Native 0.5.14. baseName is the module name.
+  // A realized link task always records a clang triple, so Scala Native's host-OS fallback never applies.
+  // The triple is the one recorded from the task compileOptions. SCALANATIVE_COMPILE_OPTIONS is not an input.
   def outputFileName(
     projectName: String,
     modeName: String,
     buildTarget: BuildTarget,
     isTest: Boolean,
-    osName: String
+    triple: String
   ): String =
-    val windows: Boolean = osName.startsWith("Win")
-    val mac: Boolean = osName.startsWith("Mac")
+    val windows: Boolean = triple.contains("win32") || triple.contains("windows")
+    val mac: Boolean = targetsMac(triple)
     val moduleName: String = s"$projectName-$modeName"
     val testSuffix: String = if isTest then "-test" else ""
     buildTarget match
@@ -135,6 +134,40 @@ object ScalaNativeLinkTask:
         val prefix: String = if windows then "" else "lib"
         val extension: String = if windows then ".lib" else ".a"
         s"$prefix$moduleName$testSuffix$extension"
+
+  // Scala Native 0.5.14 Config.targetsWindows and Config.targetsApple use these substring checks.
+  // Config.targetsMac is an Apple triple whose appleSdkName is empty.
+  private def targetsMac(triple: String): Boolean =
+    val apple: Boolean = triple.contains("mac") || triple.contains("apple") || triple.contains("darwin")
+    apple && !nonMacAppleSdk(triple)
+
+  private def nonMacAppleSdk(triple: String): Boolean =
+    val (os: String, env: String) = parseOsEnv(triple)
+    os match
+      case "ios" if env == "macabi" => false
+      case "ios" | "tvos" | "watchos" | "xros" => true
+      case _ => false
+
+  // Same component order as Scala Native 0.5.14 TargetTriple.parse. visionos parses as xros.
+  private def parseOsEnv(triple: String): (String, String) =
+    val components: List[String] = triple.split("-", 4).toList
+    def parsed(indexes: Seq[Int], parse: String => String): String =
+      indexes.iterator.flatMap(components.lift).map(parse).find(_ != "unknown").getOrElse("unknown")
+    (parsed(Seq(2, 1), parseOs), parsed(Seq(3, 2), parseEnv))
+
+  private def parseOs(value: String): String =
+    if value.startsWith("ios") then "ios"
+    else if value.startsWith("tvos") then "tvos"
+    else if value.startsWith("watchos") then "watchos"
+    else if value.startsWith("xros") || value.startsWith("visionos") then "xros"
+    else if value.startsWith("macos") then "macosx"
+    else if value.startsWith("darwin") then "darwin"
+    else "unknown"
+
+  private def parseEnv(value: String): String =
+    if value.startsWith("macabi") then "macabi"
+    else if value.startsWith("simulator") then "simulator"
+    else "unknown"
 
   def configureTasks(project: Project): Unit =
     val projectName: String = project.getName
@@ -154,7 +187,6 @@ object ScalaNativeLinkTask:
         ScalaNativeOptions.sourceLevelDebugging.convention(task.getSourceLevelDebugging, providers)
         ScalaNativeOptions.compileOptions.convention(task.getCompileOptions, providers)
         ScalaNativeOptions.linkingOptions.convention(task.getLinkingOptions, providers)
-        task.getTargetOsName.set(providers.systemProperty("os.name").orElse(""))
         task.getProjectName.set(projectName)
         val toolchain: Provider[ScalaNativeToolchain] = providers.of(
           classOf[ScalaNativeToolchain.Source],
@@ -183,7 +215,7 @@ object ScalaNativeLinkTask:
           task.getProjectName
             .zip(task.getMode, StringPairBiFunction)
             .zip(task.getBuildTarget, StringTripleBiFunction)
-            .zip(task.getTargetOsName, OutputFileNameBiFunction(isTest))
+            .zip(task.getClangTriple, OutputFileNameBiFunction(isTest))
         task.getOutputFile.convention(outDir.zip(fileName, DirFileBiFunction))
     )
 

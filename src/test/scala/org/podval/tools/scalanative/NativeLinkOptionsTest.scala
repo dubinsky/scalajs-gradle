@@ -24,19 +24,23 @@ class NativeLinkOptionsTest extends AnyFlatSpec, Matchers:
     ScalaNativeOptions.sourceLevelDebugging.default shouldBe false
 
   "outputFileName" should "follow Scala Native artifact names" in:
-    def name(target: BuildTarget, os: String, isTest: Boolean = false): String =
-      ScalaNativeLinkTask.outputFileName("demo", "debug", target, isTest, os)
+    def name(target: BuildTarget, triple: String, isTest: Boolean = false): String =
+      ScalaNativeLinkTask.outputFileName("demo", "debug", target, isTest, triple)
 
-    name(BuildTarget.Application, "Linux") shouldBe "demo-debug"
-    name(BuildTarget.Application, "Windows 11") shouldBe "demo-debug.exe"
-    name(BuildTarget.Application, "Linux", isTest = true) shouldBe "demo-debug-test"
+    name(BuildTarget.Application, "x86_64-unknown-linux-gnu") shouldBe "demo-debug"
+    name(BuildTarget.Application, "x86_64-pc-windows-gnu") shouldBe "demo-debug.exe"
+    name(BuildTarget.Application, "x86_64-unknown-linux-gnu", isTest = true) shouldBe "demo-debug-test"
 
-    name(BuildTarget.LibraryDynamic, "Linux") shouldBe "libdemo-debug.so"
-    name(BuildTarget.LibraryDynamic, "Mac OS X") shouldBe "libdemo-debug.dylib"
-    name(BuildTarget.LibraryDynamic, "Windows 10") shouldBe "demo-debug.dll"
-    name(BuildTarget.LibraryDynamic, "Linux", isTest = true) shouldBe "libdemo-debug-test.so"
+    name(BuildTarget.LibraryDynamic, "x86_64-unknown-linux-gnu") shouldBe "libdemo-debug.so"
+    name(BuildTarget.LibraryDynamic, "arm64-apple-macosx15.0.0") shouldBe "libdemo-debug.dylib"
+    name(BuildTarget.LibraryDynamic, "arm64-apple-ios18.0-macabi") shouldBe "libdemo-debug.dylib"
+    name(BuildTarget.LibraryDynamic, "arm64-apple-ios18.0") shouldBe "libdemo-debug.so"
+    name(BuildTarget.LibraryDynamic, "arm64-apple-xros2.0") shouldBe "libdemo-debug.so"
+    name(BuildTarget.LibraryDynamic, "arm64-apple-visionos2.0") shouldBe "libdemo-debug.so"
+    name(BuildTarget.LibraryDynamic, "x86_64-pc-windows-gnu") shouldBe "demo-debug.dll"
+    name(BuildTarget.LibraryDynamic, "x86_64-unknown-linux-gnu", isTest = true) shouldBe "libdemo-debug-test.so"
 
-    name(BuildTarget.LibraryStatic, "Linux") shouldBe "libdemo-debug.a"
-    name(BuildTarget.LibraryStatic, "Mac OS X") shouldBe "libdemo-debug.a"
-    name(BuildTarget.LibraryStatic, "Windows 10") shouldBe "demo-debug.lib"
-    name(BuildTarget.LibraryStatic, "Linux", isTest = true) shouldBe "libdemo-debug-test.a"
+    name(BuildTarget.LibraryStatic, "x86_64-unknown-linux-gnu") shouldBe "libdemo-debug.a"
+    name(BuildTarget.LibraryStatic, "arm64-apple-macosx15.0.0") shouldBe "libdemo-debug.a"
+    name(BuildTarget.LibraryStatic, "x86_64-pc-windows-gnu") shouldBe "demo-debug.lib"
+    name(BuildTarget.LibraryStatic, "x86_64-unknown-linux-gnu", isTest = true) shouldBe "libdemo-debug-test.a"

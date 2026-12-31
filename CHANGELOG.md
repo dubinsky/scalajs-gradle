@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Name Scala Native `outputFile` from the clang target triple recorded from the task `compileOptions`, not from the host OS.
+  Remove the link-task input `targetOsName`.
+  `outputFileName` now takes that triple in place of the host OS name.
+  A `-target` set only in `SCALANATIVE_COMPILE_OPTIONS` can make the linked file's name differ from `outputFile`.
 - Parse `TestClassRun` with `java.lang.String` methods and `Integer.parseInt`, and give the worker case classes an explicit `hashCode`,
   so a Scala 2.12 test worker does not call `scala.collection.StringOps` or `MurmurHash3.productHash`.
   Framework lookup initializes only the named framework, and framework package lists are arrays.
