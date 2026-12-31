@@ -8,6 +8,7 @@ import org.gradle.api.tasks.{ScalaSourceDirectorySet, SourceSet}
 import org.podval.tools.build.{Backend, ScalaBinaryVersion, ScalaLibrary, ScalaVersion, Version}
 import org.podval.tools.nonjvm.ScalaCompiles
 import org.podval.tools.util.{Extensions, Strings}
+import scala.jdk.CollectionConverters.CollectionHasAsScala
 import java.io.File
 
 final class SingleBackendProject(
@@ -38,9 +39,9 @@ final class SingleBackendProject(
     project.getGradle.projectsEvaluated(_ => configurePublishedCoordinates())
   
   override def afterEvaluate(): Unit =
-    // Register backend dependencies before a build-script afterEvaluate can resolve
-    // runtimeClasspath. The withDependencies action selects them from the Scala version
-    // at resolution, so that afterEvaluate can still change scala.scalaVersion.
+    // Add backend dependencies before a build-script afterEvaluate can resolve
+    // runtimeClasspath. Do not read those configurations yet: that can fix the Scala
+    // library before the afterEvaluate changes scala.scalaVersion.
     registerBackendDependencies()
     // Version work first, then jar names. Both run in the next NotifyAfterEvaluate batch,
     // after a build-script afterEvaluate on this project that can still set scala.scalaVersion.
@@ -54,7 +55,7 @@ final class SingleBackendProject(
 
   private def registerBackendDependencies(): Unit =
     val extension: BackendExtension = BackendExtension.get(project)
-    backend.registerDependencies(
+    addedBackendDependencies = backend.registerDependencies(
       project,
       pluginScalaLibrary = extension.getPluginScalaLibrary,
       projectScalaLibrary = () => currentScalaLibrary(),
@@ -62,6 +63,25 @@ final class SingleBackendProject(
     )
 
   private var selectedDependencyVersion: Option[String] = None
+  private var addedBackendDependencies: Seq[(org.gradle.api.artifacts.Configuration, org.gradle.api.artifacts.Dependency)] = Seq.empty
+
+  private def backendDependencyConfigurationsResolved: Boolean =
+    // Resolving a child such as runtimeClasspath also observes implementation.
+    project.getConfigurations.asScala.exists: configuration =>
+      configuration.isCanBeResolved &&
+        configuration.getState.equals(org.gradle.api.artifacts.Configuration.State.RESOLVED)
+
+  private def replaceBackendDependencies(): Unit =
+    addedBackendDependencies.foreach: (configuration, dependency) =>
+      configuration.getDependencies.remove(dependency)
+    addedBackendDependencies = Seq.empty
+    val extension: BackendExtension = BackendExtension.get(project)
+    val library: ScalaLibrary = currentScalaLibrary()
+    backend.reapplyRequirements(
+      project,
+      projectScalaLibrary = library,
+      pluginScalaLibrary = extension.getPluginScalaLibrary
+    )
 
   private def currentScalaLibrary(): ScalaLibrary =
     val version: String = Extensions.findByType(project, classOf[ScalaPluginExtension])
@@ -75,10 +95,15 @@ final class SingleBackendProject(
     extension.recheckScalaLibrary()
     selectedDependencyVersion.foreach: selected =>
       val current: String = currentScalaLibrary().scalaVersion.toString
-      require(
-        selected == current,
-        s"Scala version changed from $selected to $current after backend dependencies were selected."
-      )
+      if selected != current then
+        require(
+          !backendDependencyConfigurationsResolved,
+          s"Scala version changed from $selected to $current after backend dependencies were selected."
+        )
+        replaceBackendDependencies()
+        selectedDependencyVersion = Some(current)
+      else if !backendDependencyConfigurationsResolved then
+        replaceBackendDependencies()
 
     sharedProjects.map(_.project).foreach(addSharedSources)
     val projectScalaLibrary = extension.getScalaLibrary

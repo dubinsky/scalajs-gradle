@@ -85,21 +85,37 @@ abstract class Backend(
     pluginScalaLibrary: ScalaLibrary,
     projectScalaLibrary: () => ScalaLibrary,
     onSelected: String => Unit
-  ): Unit =
-    // Do not read implementation here. That can fix the Scala library before a
+  ): Seq[(org.gradle.api.artifacts.Configuration, org.gradle.api.artifacts.Dependency)] =
+    val library: ScalaLibrary = projectScalaLibrary()
+    onSelected(library.scalaVersion.toString)
+    // Do not read these configurations here. That can fix the Scala library before a
     // build-script afterEvaluate changes scala.scalaVersion.
-    dependencyConfigurationNames(project).foreach: configurationName =>
-      Configurations.configuration(project, configurationName).withDependencies: _ =>
-        val library: ScalaLibrary = projectScalaLibrary()
-        onSelected(library.scalaVersion.toString)
-        requirements(
-          project,
-          projectScalaLibrary = library,
-          pluginScalaLibrary  = pluginScalaLibrary
-        ).filter(_.appliesTo(configurationName))
-          .foreach(_.apply(project))
+    requirementsForProvider(
+      project,
+      projectScalaLibrary = library,
+      pluginScalaLibrary  = pluginScalaLibrary
+    ).flatMap: many =>
+      val configuration = Configurations.configuration(project, many.configuration)
+      many.missing(project, library, Set.empty).map: dependency =>
+        configuration.getDependencies.add(dependency)
+        configuration -> dependency
   
   protected def dependencyConfigurationNames(project: Project): Seq[String]
+
+  // First pass must not read the configurations being filled.
+  protected def requirementsForProvider(
+    project: Project,
+    projectScalaLibrary: ScalaLibrary,
+    pluginScalaLibrary: ScalaLibrary
+  ): Seq[DependencyRequirement.Many] =
+    requirements(project, projectScalaLibrary, pluginScalaLibrary)
+
+  def reapplyRequirements(
+    project: Project,
+    projectScalaLibrary: ScalaLibrary,
+    pluginScalaLibrary: ScalaLibrary
+  ): Unit =
+    requirements(project, projectScalaLibrary, pluginScalaLibrary).foreach(_.apply(project))
 
   protected def requirements(
     project: Project,

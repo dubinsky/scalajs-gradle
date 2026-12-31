@@ -18,6 +18,8 @@ class JvmDependencyFindTest extends AnyFlatSpec, Matchers:
       "implementation 'org.scala-native:scalalib_native0.5_2.13:2.13.18+0.5.13'"
     ).build("printBackendVersion")
     output should include("BACKEND_VERSION 0.5.13")
+    output should include("SCALALIB 2.13.18+0.5.13")
+    output should not include "0.5.14"
 
   private def project(caseName: String, dependency: String): TestProject =
     val testProject: TestProject = TestProject(Seq("jvm-dependency-find", caseName))
@@ -36,7 +38,13 @@ class JvmDependencyFindTest extends AnyFlatSpec, Matchers:
          |}
          |tasks.register('printBackendVersion') {
          |  def version = scalaBackend.backendVersion
-         |  doLast { println("BACKEND_VERSION $$version") }
+         |  def libs = configurations.implementation.allDependencies.findAll {
+         |    it.group == 'org.scala-native' && it.name.startsWith('scalalib')
+         |  }.collect { it.version }.sort().join(',')
+         |  doLast {
+         |    println("BACKEND_VERSION $$version")
+         |    println("SCALALIB $$libs")
+         |  }
          |}
          |""".stripMargin
     ))

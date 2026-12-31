@@ -161,12 +161,20 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       Fragments.applyScalaJsPlugin,
       Fragments.scalaVersion(scala3),
       debugScript,
-      mixedReport
+      linkDebugReport
     ))
     java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("native/src/main/scala-3"))
     java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/main/scala"))
     java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/main/scala-3"))
-    val output = project.build("report")
+    java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("native/src/test/scala"))
+    Files.write(
+      File(project.projectDir, "native/src/main/scala/example/Main.scala"),
+      """package example
+        |object Main:
+        |  def main(args: Array[String]): Unit = ()
+        |""".stripMargin
+    )
+    val output = project.build(":native:link", ":native:linkTest")
     output should include("SOURCE_LEVEL_DEBUGGING true")
     output should cacheStored
     val sourcePaths: Seq[String] = output.linesIterator
@@ -190,6 +198,7 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
     testPaths.exists(_.endsWith("native/src/main/scala-3")) shouldBe true
     testPaths.exists(_.endsWith("shared/src/main/scala")) shouldBe true
     testPaths.exists(_.endsWith("shared/src/main/scala-3")) shouldBe true
+    testPaths.exists(_.endsWith("native/src/test/scala")) shouldBe true
 
   it should "include shared debug sources when the mixed Native build runs inside IntelliJ" in:
     val project = TestProject(
@@ -208,13 +217,21 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       Fragments.applyScalaJsPlugin,
       Fragments.scalaVersion(scala3),
       debugScript,
-      mixedReport
+      linkDebugReport
     ))
     java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("native/src/main/scala-3"))
     java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/main/scala"))
     java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/main/scala-3"))
     java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/test/scala"))
-    val output = project.build("report")
+    java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("native/src/test/scala"))
+    Files.write(
+      File(project.projectDir, "native/src/main/scala/example/Main.scala"),
+      """package example
+        |object Main:
+        |  def main(args: Array[String]): Unit = ()
+        |""".stripMargin
+    )
+    val output = project.build(":native:link", ":native:linkTest")
     val sourcePaths: Seq[String] = output.linesIterator
       .find(_.startsWith("SOURCE_PATHS "))
       .getOrElse("")
@@ -231,6 +248,7 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       .toSeq
     testPaths.exists(_.endsWith("shared/src/main/scala")) shouldBe true
     testPaths.exists(_.endsWith("shared/src/test/scala")) shouldBe true
+    testPaths.exists(_.endsWith("native/src/test/scala")) shouldBe true
 
   it should "reject an illegal build target" in:
     val project = write("native-invalid", "native", Seq(nativeReport))
@@ -332,19 +350,18 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       |}
       |""".stripMargin
 
-  private def mixedReport: String =
-    """tasks.register('report')
-      |gradle.projectsEvaluated {
-      |  def linked = project(':native').tasks.named('link').get()
-      |  def testLinked = project(':native').tasks.named('linkTest').get()
-      |  def text = [
-      |    'SOURCE_LEVEL_DEBUGGING ' + linked.sourceLevelDebugging.get(),
-      |    'SOURCE_PATHS ' + linked.sourceDirectories.files.collect { it.path }.join(','),
-      |    'TEST_SOURCE_PATHS ' + testLinked.sourceDirectories.files.collect { it.path }.join(',')
-      |  ].join('\n')
-      |  tasks.named('report').configure {
-      |    def captured = text
-      |    doLast { println captured }
+  private def linkDebugReport: String =
+    """project(':native') {
+      |  tasks.named('link').configure {
+      |    doLast {
+      |      println 'SOURCE_LEVEL_DEBUGGING ' + sourceLevelDebugging.get()
+      |      println 'SOURCE_PATHS ' + sourceDirectories.files.collect { it.path }.join(',')
+      |    }
+      |  }
+      |  tasks.named('linkTest').configure {
+      |    doLast {
+      |      println 'TEST_SOURCE_PATHS ' + sourceDirectories.files.collect { it.path }.join(',')
+      |    }
       |  }
       |}
       |""".stripMargin
