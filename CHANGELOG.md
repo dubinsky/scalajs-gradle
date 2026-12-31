@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [2.7.0] - 2026-12-31
 - Document that a dynamic Mac Catalyst library uses `.dylib` and a static one stays `.a`.
 - Name Scala Native `outputFile` from the clang target triple recorded from the task `compileOptions`, not from the host OS.
   Remove the link-task input `targetOsName`.
