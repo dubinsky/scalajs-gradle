@@ -2,11 +2,12 @@ package org.podval.tools.backend
 
 import org.gradle.api.Project
 import org.gradle.api.file.SourceDirectorySet
+import org.gradle.api.plugins.scala.ScalaPluginExtension
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.gradle.api.tasks.{ScalaSourceDirectorySet, SourceSet}
-import org.podval.tools.build.{Backend, ScalaBinaryVersion}
+import org.podval.tools.build.{Backend, ScalaBinaryVersion, ScalaLibrary, ScalaVersion, Version}
 import org.podval.tools.nonjvm.ScalaCompiles
-import org.podval.tools.util.{Configurations, Extensions, Strings}
+import org.podval.tools.util.{Extensions, Strings}
 import java.io.File
 
 final class SingleBackendProject(
@@ -37,6 +38,11 @@ final class SingleBackendProject(
     project.getGradle.projectsEvaluated(_ => configurePublishedCoordinates())
   
   override def afterEvaluate(): Unit =
+    // Backend dependencies must be on implementation before a build-script afterEvaluate
+    // realizes classes or a link task. That realization resolves runtimeClasspath, and a
+    // later addition to implementation then fails.
+    // Do not cache the library here: a build-script afterEvaluate can still set scala.scalaVersion.
+    addBackendDependenciesNow()
     // Version work first, then jar names. Both run in the next NotifyAfterEvaluate batch,
     // after a build-script afterEvaluate on this project that can still set scala.scalaVersion.
     // recheckScalaLibrary belongs in the version-work callback: dependencies {} may already
@@ -44,6 +50,19 @@ final class SingleBackendProject(
     // Jar names stay before state.configured(), so a project dependency freezes the suffixed name.
     project.afterEvaluate(_ => configureVersionWork())
     project.afterEvaluate(_ => configureJarArtifacts())
+
+  private def addBackendDependenciesNow(): Unit =
+    Extensions.findByType(project, classOf[ScalaPluginExtension])
+      .flatMap(extension => Option(extension.getScalaVersion.getOrNull))
+      .filter(_.nonEmpty)
+      .foreach: version =>
+        // fromScalaVersion does not read implementation. Reading that configuration here
+        // would fix the Scala library before a build-script afterEvaluate can change the version.
+        backend.afterEvaluate(
+          project,
+          projectScalaLibrary = ScalaLibrary.fromScalaVersion(ScalaVersion(Version(version))),
+          pluginScalaLibrary  = BackendExtension.get(project).getPluginScalaLibrary
+        )
 
   private def configureVersionWork(): Unit =
     val extension: BackendExtension = BackendExtension.get(project)
