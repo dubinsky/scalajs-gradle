@@ -1,7 +1,9 @@
 package org.podval.tools.test.filter
 
-// Include/exclude combination follows Gradle's ClassTestSelectionMatcher (Gradle 9.8).
-// An empty include set matches everything. Excluding any method of a class drops the class.
+// An empty include set matches everything.
+// The sbt test interface cannot exclude one test case, and this plugin does not know the test-case names.
+// An exclude pattern that matches a class drops that class, including a pattern that names one method.
+// A method pattern needs a class name. A pattern such as *canDoSomethingSpecific matches no class.
 final class TestFilter(
   includes: TestFilterPatterns,
   excludes: TestFilterPatterns,

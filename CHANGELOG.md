@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Document the test-filter limits: a method pattern needs a class name, a method exclude drops the class, and
+  `Class.succ*` matches a substring.
+  Correct the README for the `nodeSetup` stamp, the `copyJs` snippet, `nativeDirectory`, and mixed-project tasks.
 - Compile ordinary shared directories such as `scala-common`, inherit the mixed-parent Scala version through a
   lazy convention, and let a build-script `afterEvaluate` set that version.
   `evaluationDependsOnChildren()` requires the parent Scala version to be set before that call.
