@@ -30,7 +30,8 @@ object Strings:
     patch ++
     in.dropWhile(_ != boundary).tail.dropWhile(_ != boundary)
 
-  // Splits a shell-style command-line string into tokens, respecting single/double quotes and backslash escapes.
+  // Splits a command-line string into tokens, respecting single/double quotes.
+  // Outside single quotes, a backslash escapes only a quote or whitespace so Windows paths keep their separators.
   def splitCommandLine(value: String): Seq[String] =
     @scala.annotation.tailrec
     def loop(
@@ -43,7 +44,7 @@ object Strings:
         if quote.isDefined then
           throw IllegalArgumentException(s"Unbalanced quote in arguments: $value")
         current.fold(acc)(sb => sb.toString :: acc).reverse
-      case '\\' :: next :: tail if quote != Some('\'') =>
+      case '\\' :: next :: tail if quote != Some('\'') && (next == '\'' || next == '"' || next.isWhitespace) =>
         val sb = current.getOrElse(new StringBuilder)
         sb.append(next)
         loop(tail, quote, Some(sb), acc)

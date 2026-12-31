@@ -19,6 +19,8 @@ class NodeClassifierTest extends AnyFlatSpec, Matchers:
     NodeTask.splitArguments("   ") shouldBe Nil
     NodeTask.splitArguments("exec  vite build") shouldBe List("exec", "vite", "build")
     NodeTask.splitArguments("""-e "console.log('a b')" 'c d'""") shouldBe List("-e", "console.log('a b')", "c d")
+    NodeTask.splitArguments("""C:\foo\bar.js""") shouldBe List("""C:\foo\bar.js""")
+    NodeTask.splitArguments("""\\server\share\file.js""") shouldBe List("""\\server\share\file.js""")
 
   "classifierFor" should "map Linux amd64, arm64, and x86" in:
     NodeInstaller.classifierFor(Os.Linux, "amd64") shouldBe "linux-x64"
