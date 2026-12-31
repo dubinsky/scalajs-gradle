@@ -7,6 +7,7 @@ import org.gradle.api.plugins.scala.ScalaBasePlugin
 import org.gradle.api.plugins.{JavaPluginExtension, JvmTestSuitePlugin}
 import org.gradle.api.tasks.SourceSet
 import org.gradle.api.{Action, Project}
+import scala.jdk.CollectionConverters.CollectionHasAsScala
 
 object Configurations:
   def scalaCompilerPluginsName: String = ScalaBasePlugin.SCALA_COMPILER_PLUGINS_CONFIGURATION_NAME
@@ -37,6 +38,21 @@ object Configurations:
   def testImplementationName(project: Project): String = testSourceSet(project).getImplementationConfigurationName
   def testImplementation(project: Project): Configuration = configuration(project, testImplementationName(project))
   def testRuntimeOnlyName(project: Project): String = testSourceSet(project).getRuntimeOnlyConfigurationName
+
+  // Direct declarations on this configuration and its parents. getAllDependencies
+  // realizes addAllLater providers, and a parent walk must not enter those.
+  def declaredDependencies(configuration: Configuration): Seq[org.gradle.api.artifacts.Dependency] =
+    val seen: scala.collection.mutable.Set[String] = scala.collection.mutable.Set.empty
+    val found: scala.collection.mutable.ArrayBuffer[org.gradle.api.artifacts.Dependency] =
+      scala.collection.mutable.ArrayBuffer.empty
+    def walk(current: Configuration): Unit =
+      if seen.add(current.getName) && !current.getName.startsWith(backendDependenciesPrefix) then
+        found ++= current.getDependencies.asScala
+        current.getExtendsFrom.asScala.foreach(walk)
+    walk(configuration)
+    found.toSeq
+
+  val backendDependenciesPrefix: String = "scalaBackendDependencies_"
 
   def addDependency(
     project: Project,

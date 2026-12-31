@@ -349,7 +349,8 @@ Each backend inherits that value through a lazy convention.
 Set it in the parent build script, or in an `afterEvaluate` block written in that same build script.
 If the parent calls `evaluationDependsOnChildren()`, set `scala.scalaVersion` before that call.
 A backend project may set its own `scala.scalaVersion`, including in its `afterEvaluate`.
-Backend dependencies follow that version when the configurations resolve.
+Backend dependencies are added lazily from that version and from the dependencies already declared, when a configuration is observed or resolved.
+An explicit declaration of the same module wins, and the JUnit compiler plugin is added when JUnit 4 is declared.
 A version change after those configurations have resolved fails the build.
 That backend then compiles only the version-specific roots for its own Scala version.
 Directory names stay `js`, `jvm`, `native`, and `shared`.
@@ -840,6 +841,7 @@ dependencies that it adds.
 Plugin creates `scalajs` configuration for `Scala.js` dependencies used by the plugin itself.
 
 The table below lists what is added to what configurations.
+The plugin declares each dependency lazily on a configuration extended by the configuration in the table, and skips a module that configuration or one of its parents already declares.
 
 [%autowidth]
 |===
@@ -1291,6 +1293,7 @@ explicitly, plugin uses its version for all the Scala Native dependencies that i
 Plugin creates `scalanative` configuration for `Scala Native` dependencies used by the plugin itself.
 
 The table below lists what is added to what configurations.
+The plugin declares each dependency lazily on a configuration extended by the configuration in the table, and skips a module that configuration or one of its parents already declares.
 
 [%autowidth]
 |===

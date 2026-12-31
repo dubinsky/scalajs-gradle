@@ -3,7 +3,6 @@ package org.podval.tools.build
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.{GradleException, Project}
 import org.podval.tools.util.Configurations
-import scala.jdk.CollectionConverters.CollectionHasAsScala
 
 final class DependencyRequirement(
   dependency: JvmDependency,
@@ -51,21 +50,14 @@ object DependencyRequirement:
         configuration = configuration
       ))
 
-    // First pass must not read the configuration being filled.
     def missing(
       project: Project,
-      scalaLibrary: ScalaLibrary,
-      already: Set[String]
+      scalaLibrary: ScalaLibrary
     ): Seq[org.gradle.api.artifacts.Dependency] =
-      val declared: Set[String] = already ++ declaredModules(project, configurationName)
+      val declared: Set[String] = Configurations
+        .declaredDependencies(Configurations.configuration(project, configurationName))
+        .map(_.getName)
+        .toSet
       requirements.toSeq
         .filterNot(requirement => declared.exists(requirement.declaredAs))
         .map(requirement => project.getDependencies.create(requirement.notation(scalaLibrary)))
-
-    private def declaredModules(project: Project, filling: String): Set[String] =
-      Option(project.getConfigurations.findByName("api"))
-        .filter(_ => filling == "implementation")
-        .toSeq
-        .flatMap(_.getAllDependencies.asScala)
-        .map(_.getName)
-        .toSet
