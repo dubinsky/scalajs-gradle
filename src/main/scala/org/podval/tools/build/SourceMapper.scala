@@ -24,8 +24,8 @@ abstract class SourceMapper:
               stackTraceElement.getModuleVersion,
               stackTraceElement.getClassName,
               stackTraceElement.getMethodName,
-            SourceMapper.filePath(sourceLocation.file),
-            sourceLocation.line
+              SourceMapper.filePath(sourceLocation.file),
+              sourceLocation.line
           )
 
           mapping -> newStackTraceElement

@@ -188,6 +188,49 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
       .toSeq
       .filter(_.nonEmpty)
     testPaths.exists(_.endsWith("native/src/main/scala-3")) shouldBe true
+    testPaths.exists(_.endsWith("shared/src/main/scala")) shouldBe true
+    testPaths.exists(_.endsWith("shared/src/main/scala-3")) shouldBe true
+
+  it should "include shared debug sources when the mixed Native build runs inside IntelliJ" in:
+    val project = TestProject(
+      Seq("linker-options", "mixed-debug-idea"),
+      Seq("-Didea.active=true", "-Dorg.podval.tools.test.daemon=native-debug-idea")
+    )
+    val writer = project.writer(None)
+    writer.writeSettings(Seq(
+      Fragments.settingsManagement,
+      Fragments.rootProjectName("mixed-debug-idea"),
+      Fragments.includeScalaJsPluginBuild,
+      "include 'native'",
+      "include 'shared'"
+    ))
+    writer.writeBuild(Seq(
+      Fragments.applyScalaJsPlugin,
+      Fragments.scalaVersion(scala3),
+      debugScript,
+      mixedReport
+    ))
+    java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("native/src/main/scala-3"))
+    java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/main/scala"))
+    java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/main/scala-3"))
+    java.nio.file.Files.createDirectories(project.projectDir.toPath.resolve("shared/src/test/scala"))
+    val output = project.build("report")
+    val sourcePaths: Seq[String] = output.linesIterator
+      .find(_.startsWith("SOURCE_PATHS "))
+      .getOrElse("")
+      .stripPrefix("SOURCE_PATHS ")
+      .split(",")
+      .toSeq
+    sourcePaths.exists(_.endsWith("shared/src/main/scala")) shouldBe true
+    sourcePaths.exists(_.endsWith("shared/src/main/scala-3")) shouldBe true
+    val testPaths: Seq[String] = output.linesIterator
+      .find(_.startsWith("TEST_SOURCE_PATHS "))
+      .getOrElse("")
+      .stripPrefix("TEST_SOURCE_PATHS ")
+      .split(",")
+      .toSeq
+    testPaths.exists(_.endsWith("shared/src/main/scala")) shouldBe true
+    testPaths.exists(_.endsWith("shared/src/test/scala")) shouldBe true
 
   it should "reject an illegal build target" in:
     val project = write("native-invalid", "native", Seq(nativeReport))
