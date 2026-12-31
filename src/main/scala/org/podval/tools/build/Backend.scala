@@ -3,7 +3,7 @@ package org.podval.tools.build
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.gradle.api.{Project, Task as GTask}
 import org.gradle.api.tasks.TaskProvider
-import org.podval.tools.util.Tasks
+import org.podval.tools.util.{Configurations, Tasks}
 
 object Backend:
   trait Task[B <: Backend] extends GTask
@@ -78,12 +78,29 @@ abstract class Backend(
       (task: TestTask[?]) => task.getScala3.set(scala3)
     )
 
-    requirements(
-      project,
-      projectScalaLibrary = projectScalaLibrary,
-      pluginScalaLibrary  = pluginScalaLibrary
-    ).foreach(_.apply(project))
+  // Dependencies are registered separately, so a build-script afterEvaluate can still
+  // change scala.scalaVersion before the configurations resolve.
+  def registerDependencies(
+    project: Project,
+    pluginScalaLibrary: ScalaLibrary,
+    projectScalaLibrary: () => ScalaLibrary,
+    onSelected: String => Unit
+  ): Unit =
+    // Do not read implementation here. That can fix the Scala library before a
+    // build-script afterEvaluate changes scala.scalaVersion.
+    dependencyConfigurationNames(project).foreach: configurationName =>
+      Configurations.configuration(project, configurationName).withDependencies: _ =>
+        val library: ScalaLibrary = projectScalaLibrary()
+        onSelected(library.scalaVersion.toString)
+        requirements(
+          project,
+          projectScalaLibrary = library,
+          pluginScalaLibrary  = pluginScalaLibrary
+        ).filter(_.appliesTo(configurationName))
+          .foreach(_.apply(project))
   
+  protected def dependencyConfigurationNames(project: Project): Seq[String]
+
   protected def requirements(
     project: Project,
     projectScalaLibrary: ScalaLibrary,

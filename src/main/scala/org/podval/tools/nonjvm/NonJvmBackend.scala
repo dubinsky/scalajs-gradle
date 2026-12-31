@@ -169,6 +169,14 @@ abstract class NonJvmBackend(
     val test: TaskProvider[TestTaskType] = registerTestTask(project)
     test.configure(_.acceptLinkTask(linkTest))
 
+  final override protected def dependencyConfigurationNames(project: Project): Seq[String] = Seq(
+    pluginDependenciesConfigurationName,
+    Configurations.implementationName(project),
+    Configurations.testRuntimeOnlyName(project),
+    Configurations.scalaCompilerPluginsName,
+    Configurations.testScalaCompilerPluginsName
+  )
+
   final override protected def requirements(
     project: Project,
     projectScalaLibrary: ScalaLibrary,

@@ -31,6 +31,10 @@ object DependencyRequirement:
     scalaLibrary: ScalaLibrary,
     configurationName: String
   ):
+    def configuration: String = configurationName
+
+    def appliesTo(name: String): Boolean = configurationName == name
+
     def apply(project: Project): Unit = if requirements.length > 0 then
       val configuration: Configuration = Configurations.configuration(project, configurationName)
       requirements.map(_.apply(

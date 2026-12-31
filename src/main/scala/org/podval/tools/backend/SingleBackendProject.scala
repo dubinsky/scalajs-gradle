@@ -38,35 +38,47 @@ final class SingleBackendProject(
     project.getGradle.projectsEvaluated(_ => configurePublishedCoordinates())
   
   override def afterEvaluate(): Unit =
-    // Backend dependencies must be on implementation before a build-script afterEvaluate
-    // realizes classes or a link task. That realization resolves runtimeClasspath, and a
-    // later addition to implementation then fails.
-    // Do not cache the library here: a build-script afterEvaluate can still set scala.scalaVersion.
-    addBackendDependenciesNow()
+    // Register backend dependencies before a build-script afterEvaluate can resolve
+    // runtimeClasspath. The withDependencies action selects them from the Scala version
+    // at resolution, so that afterEvaluate can still change scala.scalaVersion.
+    registerBackendDependencies()
     // Version work first, then jar names. Both run in the next NotifyAfterEvaluate batch,
     // after a build-script afterEvaluate on this project that can still set scala.scalaVersion.
     // recheckScalaLibrary belongs in the version-work callback: dependencies {} may already
     // have cached the library, and jar naming reads getScalaLibrary.
     // Jar names stay before state.configured(), so a project dependency freezes the suffixed name.
+    // backend.afterEvaluate runs only here, so compiler plugins and Native resolution rules
+    // are configured once.
     project.afterEvaluate(_ => configureVersionWork())
     project.afterEvaluate(_ => configureJarArtifacts())
 
-  private def addBackendDependenciesNow(): Unit =
-    Extensions.findByType(project, classOf[ScalaPluginExtension])
+  private def registerBackendDependencies(): Unit =
+    val extension: BackendExtension = BackendExtension.get(project)
+    backend.registerDependencies(
+      project,
+      pluginScalaLibrary = extension.getPluginScalaLibrary,
+      projectScalaLibrary = () => currentScalaLibrary(),
+      onSelected = version => selectedDependencyVersion = Some(version)
+    )
+
+  private var selectedDependencyVersion: Option[String] = None
+
+  private def currentScalaLibrary(): ScalaLibrary =
+    val version: String = Extensions.findByType(project, classOf[ScalaPluginExtension])
       .flatMap(extension => Option(extension.getScalaVersion.getOrNull))
       .filter(_.nonEmpty)
-      .foreach: version =>
-        // fromScalaVersion does not read implementation. Reading that configuration here
-        // would fix the Scala library before a build-script afterEvaluate can change the version.
-        backend.afterEvaluate(
-          project,
-          projectScalaLibrary = ScalaLibrary.fromScalaVersion(ScalaVersion(Version(version))),
-          pluginScalaLibrary  = BackendExtension.get(project).getPluginScalaLibrary
-        )
+      .getOrElse(error("Scala version is not set"))
+    ScalaLibrary.fromScalaVersion(ScalaVersion(Version(version)))
 
   private def configureVersionWork(): Unit =
     val extension: BackendExtension = BackendExtension.get(project)
     extension.recheckScalaLibrary()
+    selectedDependencyVersion.foreach: selected =>
+      val current: String = currentScalaLibrary().scalaVersion.toString
+      require(
+        selected == current,
+        s"Scala version changed from $selected to $current after backend dependencies were selected."
+      )
 
     sharedProjects.map(_.project).foreach(addSharedSources)
     val projectScalaLibrary = extension.getScalaLibrary
