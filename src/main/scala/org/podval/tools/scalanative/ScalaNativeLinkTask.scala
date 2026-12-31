@@ -60,7 +60,13 @@ trait ScalaNativeLinkTask extends LinkTask[ScalaNativeBackend.type]:
   // Wired lazily as a RegularFileProperty so downstream tasks inherit the link dependency via flatMap.
   @OutputFile def getOutputFile: RegularFileProperty
 
-  override lazy val link: ScalaNativeLink = ScalaNativeLink(
+  @Input def getClangPath: Property[String]
+  @Input def getClangVersion: Property[String]
+  @Input def getClangTriple: Property[String]
+  @Input def getClangppPath: Property[String]
+  @Input def getClangppVersion: Property[String]
+
+  override def link: ScalaNativeLink = ScalaNativeLink(
     lto = LTO(getLto),
     gc = GC(getGc),
     optimize = ScalaNativeOptions.optimize(getOptimize),
@@ -149,6 +155,15 @@ object ScalaNativeLinkTask:
         ScalaNativeOptions.linkingOptions.convention(task.getLinkingOptions, providers)
         task.getTargetOsName.set(providers.systemProperty("os.name").orElse(""))
         task.getProjectName.set(projectName)
+        val toolchain: Provider[ScalaNativeToolchain] = providers.of(
+          classOf[ScalaNativeToolchain.Source],
+          spec => spec.parameters(_.getCompileOptions.set(task.getCompileOptions))
+        )
+        task.getClangPath.set(toolchain.map(_.clangPath))
+        task.getClangVersion.set(toolchain.map(_.clangVersion))
+        task.getClangTriple.set(toolchain.map(_.clangTriple))
+        task.getClangppPath.set(toolchain.map(_.clangppPath))
+        task.getClangppVersion.set(toolchain.map(_.clangppVersion))
 
         // Derived lazily from mainClass so setting mainClass in the build script or afterEvaluate
         // selects 'application' unless buildTarget is overridden.
@@ -169,6 +184,13 @@ object ScalaNativeLinkTask:
             .zip(task.getBuildTarget, StringTripleBiFunction)
             .zip(task.getTargetOsName, OutputFileNameBiFunction(isTest))
         task.getOutputFile.convention(outDir.zip(fileName, DirFileBiFunction))
+    )
+
+    // Obtain the toolchain after the build script has set compileOptions, and only for realized
+    // link tasks. help leaves those tasks unrealized, so it does not run clang.
+    project.afterEvaluate(_ =>
+      project.getTasks.withType(classOf[ScalaNativeLinkTask]).configureEach: (task: ScalaNativeLinkTask) =>
+        task.getClangTriple.get()
     )
 
     // Populate sourceDirectories once all projects (including shared source projects) have evaluated,

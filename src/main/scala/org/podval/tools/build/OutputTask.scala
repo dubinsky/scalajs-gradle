@@ -11,10 +11,17 @@ trait OutputTask extends Task:
   @Internal def getRunningInIntelliJ: Property[Boolean]
 
   final protected def output: Output = Output(
-    logLevelEnabled = getLogLevelEnabled.get,
+    logLevelEnabled = currentLogLevel,
     isRunningInIntelliJ = getRunningInIntelliJ.get,
     logSource = getName
   )
+
+  // Read the logger at execution. A configuration-cache hit must follow the current --info or --debug.
+  private def currentLogLevel: LogLevel =
+    val logger = getLogger
+    if logger.isDebugEnabled then LogLevel.DEBUG
+    else if logger.isInfoEnabled then LogLevel.INFO
+    else LogLevel.LIFECYCLE
 
 object OutputTask:
   def configureTasks(

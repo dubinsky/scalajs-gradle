@@ -1476,6 +1476,11 @@ The plugin does not split that element.
 `compileOptions` and `linkingOptions` are extra arguments, not a replacement.
 They are appended after the options Scala Native discovers.
 `SCALANATIVE_COMPILE_OPTIONS` and `SCALANATIVE_LINKING_OPTIONS` still apply and are still not Gradle inputs.
+Changing those variables, `SCALANATIVE_INCLUDE_DIRS`, or `SCALANATIVE_LIB_DIRS` does not by itself change the Native link cache key.
+The link task records the clang and clang++ paths, versions, and the effective target triple.
+Scala Native finds those compilers through `LLVM_BIN` or `PATH`.
+A `-target` pair or a `--target=` element in task `compileOptions` selects that triple.
+The triple input is the `Target:` value clang reports for those options.
 
 [source,groovy]
 ----
