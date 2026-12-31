@@ -17,6 +17,9 @@ object JvmBackend extends Backend(
   override def registerTasks(project: Project): Unit =
     registerTestTask(project)
 
+  override protected def dependencyConfigurationNames(project: Project): Seq[String] =
+    Seq(Configurations.testRuntimeOnlyName(project))
+
   override protected def requirements(
     project: Project,
     projectScalaLibrary: ScalaLibrary,

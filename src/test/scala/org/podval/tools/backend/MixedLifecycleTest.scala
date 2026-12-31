@@ -151,6 +151,65 @@ class MixedLifecycleTest extends AnyFlatSpec, Matchers:
     output should include("PROCESS false")
     output should include("TEST false")
 
+  "a JS backend afterEvaluate Scala version" should "select dependencies for that version" in:
+    val project = mixedBackend("js-after-evaluate", "js")
+    Files.write(
+      File(project.projectDir, "js/build.gradle"),
+      s"""afterEvaluate {
+         |  scala.scalaVersion = '$scala213'
+         |}
+         |tasks.register('report') {
+         |  def names = configurations.runtimeClasspath.incoming.artifacts.artifacts.collect {
+         |    it.id.componentIdentifier.displayName
+         |  }.sort().join(' ')
+         |  doLast { println 'ARTIFACTS ' + names }
+         |}
+         |""".stripMargin
+    )
+    Files.write(
+      File(project.projectDir, "js/src/main/scala/example/Main.scala"),
+      """package example
+        |object Main
+        |""".stripMargin
+    )
+    val output = project.build(":js:report")
+    output should include("_sjs1_2.13")
+    output should not include "_sjs1_3:"
+
+  it should "fail when the Scala version changes after backend dependencies were selected" in:
+    val project = mixedBackend("js-after-evaluate-late", "js")
+    Files.write(
+      File(project.projectDir, "js/build.gradle"),
+      s"""afterEvaluate {
+         |  configurations.runtimeClasspath.resolve()
+         |  scala.scalaVersion = '$scala213'
+         |}
+         |""".stripMargin
+    )
+    project.buildAndFail(":js:jar") should include("does not match scala.scalaVersion")
+
+  "backend configuration" should "run once on JS and Native" in:
+    Seq("js", "native").foreach: backend =>
+      val project = mixedBackend(s"once-$backend", backend)
+      Files.write(
+        File(project.projectDir, s"$backend/build.gradle"),
+        s"""scala.scalaVersion = '$scala213'
+           |tasks.register('report') {
+           |  def compile = tasks.named('compileTestScala').get()
+           |  def files = compile.scalaCompilerPlugins.files.collect { it.name }
+           |  doLast {
+           |    println 'PLUGIN_FILES ' + files.size()
+           |    println 'PLUGIN_UNIQUE ' + files.unique().size()
+           |  }
+           |}
+           |""".stripMargin
+      )
+      val output = project.build(s":$backend:report")
+      val files = output.linesIterator.find(_.startsWith("PLUGIN_FILES ")).get.stripPrefix("PLUGIN_FILES ").trim.toInt
+      val unique = output.linesIterator.find(_.startsWith("PLUGIN_UNIQUE ")).get.stripPrefix("PLUGIN_UNIQUE ").trim.toInt
+      files shouldBe unique
+      files should be > 0
+
   "a custom archive appendix" should "keep Gradle's dash" in:
     val project = TestProject(Seq("mixed-lifecycle", "appendix"))
     val writer = project.writer(None)
@@ -192,6 +251,23 @@ class MixedLifecycleTest extends AnyFlatSpec, Matchers:
       Fragments.scalaVersion(scala3)
     ))
     Files.write(File(project.projectDir, "jvm/build.gradle"), "")
+    Files.write(File(project.projectDir, "shared/build.gradle"), "")
+    project
+
+  private def mixedBackend(caseName: String, backend: String): TestProject =
+    val project = TestProject(Seq("mixed-lifecycle", caseName))
+    val writer = project.writer(None)
+    writer.writeSettings(Seq(
+      Fragments.settingsManagement,
+      Fragments.rootProjectName(caseName),
+      Fragments.includeScalaJsPluginBuild,
+      Fragments.includeSubprojects(Seq(backend, "shared"))
+    ))
+    writer.writeBuild(Seq(
+      Fragments.applyScalaJsPlugin,
+      Fragments.scalaVersion(scala3)
+    ))
+    Files.write(File(project.projectDir, s"$backend/build.gradle"), "")
     Files.write(File(project.projectDir, "shared/build.gradle"), "")
     project
 

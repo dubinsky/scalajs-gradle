@@ -348,8 +348,10 @@ The Scala version is set on the parent and propagated.
 Each backend inherits that value through a lazy convention.
 Set it in the parent build script, or in an `afterEvaluate` block written in that same build script.
 If the parent calls `evaluationDependsOnChildren()`, set `scala.scalaVersion` before that call.
-A backend project may set its own `scala.scalaVersion`. That backend then compiles only the
-version-specific roots for its own Scala version.
+A backend project may set its own `scala.scalaVersion`, including in its `afterEvaluate`.
+Backend dependencies follow that version when the configurations resolve.
+A version change after those configurations have resolved fails the build.
+That backend then compiles only the version-specific roots for its own Scala version.
 Directory names stay `js`, `jvm`, `native`, and `shared`.
 `includeBackendProjects()` names each included project from its path, so `:v3:js` and `:v213:js` are `v3-js` and
 `v213-js`.

@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   lazy convention, and let a build-script `afterEvaluate` set that version.
   `evaluationDependsOnChildren()` requires the parent Scala version to be set before that call.
   Disable `processResources` and `test` on the mixed parent.
+  Register backend dependencies before a build-script `afterEvaluate` can resolve `runtimeClasspath`.
+  Those dependencies follow the Scala version at resolution, including a version set in that `afterEvaluate`.
 - Attach IntelliJ shared sources to compile, resource, and sources-jar tasks during configuration, including the test tasks,
   so a shared-only backend is not `NO-SOURCE` and a shared-only change is not `UP-TO-DATE`.
 - Pass sorted Scala Native debug source directories, include main sources for `linkTest`, and document that dependency sources jars are not mapped.
