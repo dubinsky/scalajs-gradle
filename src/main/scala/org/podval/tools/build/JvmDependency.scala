@@ -32,7 +32,7 @@ trait JvmDependency extends Dependency:
     findAllInConfiguration(configuration).headOption
 
   final def findAllInConfiguration(configuration: Configuration): Seq[DependencyVersion] = configuration
-    .getDependencies
+    .getAllDependencies
     .asScala
     .toSeq
     .map(Artifact.fromDependency)
