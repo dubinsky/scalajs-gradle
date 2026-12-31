@@ -438,6 +438,7 @@ See <<building-several-scala-versions>>.
 === Dependencies
 Plugin automatically adds to various Gradle configurations dependencies needed to support the backend used (if they were
 not added explicitly).
+A declaration on `api` counts, because `implementation` extends `api` when the `java-library` plugin is applied.
 
 Unless you want to override versions of some of those dependencies, the only dependencies you need to add to the project
 are the test framework(s) that you use.
@@ -830,7 +831,6 @@ dependencies {
 
 If `org.scala-js:scalajs-library` dependency is specified explicitly, plugin uses its version for other Scala.js
 dependencies that it adds.
-A declaration on `api` counts, because `implementation` extends `api` when the `java-library` plugin is applied.
 
 Plugin creates `scalajs` configuration for `Scala.js` dependencies used by the plugin itself.
 

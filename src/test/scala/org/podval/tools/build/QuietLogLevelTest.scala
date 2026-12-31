@@ -27,18 +27,18 @@ class QuietLogLevelTest extends AnyFlatSpec, Matchers:
       Fragments.applyScalaJsPlugin,
       "scala.scalaVersion = '3.10.1'",
       """dependencies {
-        |  testImplementation scalaBackend.testFramework(org.podval.tools.test.framework.ScalaTest)
+        |  testImplementation scalaBackend.testFramework(org.podval.tools.test.framework.MUnit)
         |}
         |""".stripMargin
     ))
     Files.write(
       File(testProject.projectDir, "src/test/scala/example/WarnTest.scala"),
+      // junit-interface logs an ignored test through Logger.warn.
+      // ScalaTest alert is logged at INFO, which --quiet would hide even if
+      // the plugin treated --quiet as the default lifecycle level.
       """package example
-        |import org.scalatest.funsuite.AnyFunSuite
-        |final class WarnTest extends AnyFunSuite {
-        |  test("warn") {
-        |    alert("quiet-warn-marker")
-        |  }
+        |final class WarnTest extends munit.FunSuite {
+        |  test("quiet-warn-marker".ignore) {}
         |}
         |""".stripMargin
     )

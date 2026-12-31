@@ -44,9 +44,9 @@ object ScalaNativeToolchain:
     .flatten
     .toSeq
 
-  private final case class Probe(version: String, triple: String)
+  private[scalanative] final case class Probe(version: String, triple: String)
 
-  private def discover(binary: String): File =
+  private[scalanative] def discover(binary: String): File =
     val llvmBin: Option[String] = Option(System.getenv("LLVM_BIN")).filter(_.nonEmpty)
     val command: Seq[String] =
       if System.getProperty("os.name", "").startsWith("Win") then
@@ -59,7 +59,7 @@ object ScalaNativeToolchain:
       throw IllegalStateException(s"'$binary' not found in PATH or LLVM_BIN.")
     File(path).getAbsoluteFile
 
-  private def probe(compiler: File, targetOptions: Seq[String]): Probe =
+  private[scalanative] def probe(compiler: File, targetOptions: Seq[String]): Probe =
     val command: Seq[String] = (compiler.getAbsolutePath +: targetOptions) :+ "--version"
     val lines: Seq[String] = run(command).linesIterator.map(_.trim).filter(_.nonEmpty).toSeq
     lines match

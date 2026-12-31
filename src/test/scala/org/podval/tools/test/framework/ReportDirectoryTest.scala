@@ -53,3 +53,4 @@ class ReportDirectoryTest extends AnyFlatSpec, Matchers:
     File(testProject.projectDir, "build/reports/tests/test-reports-zio/output.json").isFile shouldBe false
     val specs2Stats: File = File(testProject.projectDir, "custom-build/reports/tests/specs2-reports/stats")
     (specs2Stats.isDirectory || specs2Stats.isFile) shouldBe true
+    File(testProject.projectDir, "build/reports/tests/specs2-reports/stats").exists() shouldBe false

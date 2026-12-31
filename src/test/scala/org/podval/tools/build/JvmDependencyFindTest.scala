@@ -15,9 +15,9 @@ class JvmDependencyFindTest extends AnyFlatSpec, Matchers:
   it should "read a compound Scala Native library version" in:
     val output: String = project(
       "compound-library",
-      "implementation 'org.scala-native:scalalib_native0.5_2.13:2.13.18+0.5.14'"
+      "implementation 'org.scala-native:scalalib_native0.5_2.13:2.13.18+0.5.13'"
     ).build("printBackendVersion")
-    output should include("BACKEND_VERSION 0.5.14")
+    output should include("BACKEND_VERSION 0.5.13")
 
   private def project(caseName: String, dependency: String): TestProject =
     val testProject: TestProject = TestProject(Seq("jvm-dependency-find", caseName))
