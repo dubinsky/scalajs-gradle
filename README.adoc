@@ -1072,7 +1072,8 @@ Name of the module initializer ('main' in the example above) becomes the module 
 Plugin adds `run` task in the `application` group for running the main code (if it is an application and not a library);
 this task automatically depends on the `link` task.
 `ScalaJSRunTask.Main` tasks accept `environment` (extra environment variables merged into Node.js's environment), and
-both `run` and `test` accept `nodeArgs` (extra Node.js CLI flags appended after any WebAssembly flags):
+both `run` and `test` accept `nodeArgs` (extra Node.js CLI flags appended after any WebAssembly flags).
+`run` and `test` put the resolved Node `bin` directory first on `PATH`, the same way the `node` and `npm` tasks do:
 
 [source,groovy]
 ----
@@ -1171,9 +1172,15 @@ Deleting `node_modules` makes the next `nodeSetup` install again.
 An unpinned module stays at the version the last install resolved until the stamp no longer matches.
 
 Node.js distributions are installed under `~/.gradle/nodejs`.
+On Linux x64 with musl, including Alpine, the plugin downloads the `linux-x64-musl` build.
+That Node build needs `libstdc++` on Alpine (`apk add libstdc++`); the plugin does not install that package.
+Node.js does not publish a musl build for other architectures, including arm64.
+On those hosts, leave the Node version unset and put `node` and `npm` on `PATH`.
+A set version, or a missing `PATH` Node, fails instead of downloading a glibc build.
 FreeBSD has no `nodejs.org` distribution.
 Leave the Node version unset and put `node` and `npm` on `PATH`.
 A set version, or a missing `PATH` Node, fails instead of downloading a Linux build.
+`nodeSetup` looks up `PATH` again when it runs, so a Node installed after configuration is still found.
 
 `modules` are production dependencies.
 `nodeSetup` installs them with `npm install --save-prod --save-exact --include=dev`.

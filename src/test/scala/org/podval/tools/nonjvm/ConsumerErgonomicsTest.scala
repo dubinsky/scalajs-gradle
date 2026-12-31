@@ -150,12 +150,17 @@ class ConsumerErgonomicsTest extends AnyFlatSpec, Matchers:
         |    val proc = js.Dynamic.global.process
         |    println("ENV=" + proc.env.ERGONOMICS_ENV)
         |    println("EXEC_ARGV=" + proc.execArgv.asInstanceOf[js.Array[String]].mkString(","))
+        |    val child = js.Dynamic.global.require("child_process")
+        |    println("CHILD_NODE=" + child.execSync("node -v").toString.trim)
+        |    println("PATH_HAS_HOST=" + proc.env.PATH.toString.nonEmpty)
         |""".stripMargin
     )
     project.build("checkGroup") should include("RUN_GROUP application")
     val ran = project.build("run")
     ran should include("ENV=from-js-run")
     ran should include("--no-warnings")
+    ran should include("CHILD_NODE=v")
+    ran should include("PATH_HAS_HOST=true")
     val copied = project.build("copyJs")
     copied should include("BUILD SUCCESSFUL")
     File(project.projectDir, "build/copied-js/main.js").isFile shouldBe true

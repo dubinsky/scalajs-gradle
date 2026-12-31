@@ -76,7 +76,7 @@ abstract class NodeExtension @Inject(project: Project):
         setupTask.getDevModules.convention(getDevModules)
         setupTask.getSetupStamp.set(project.getLayout.getBuildDirectory.file("node/setup.stamp"))
         val detected: NodePlatform = platform
-        // FreeBSD has no distribution classifier. PATH node is resolved later if a download is not required.
+        // FreeBSD and unsupported musl have no distribution classifier. PATH node is resolved later if a download is not required.
         detected.classifier.foreach(setupTask.getNodeClassifier.set)
         detected.pathNode.foreach { (node, npm) =>
           setupTask.getSystemNode.set(node)

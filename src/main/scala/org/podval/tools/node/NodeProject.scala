@@ -24,8 +24,25 @@ object NodeProject:
     List("install", s"--save-$save", "--save-exact", "--include=dev") ++ modules
 
   // Windows processes often inherit "Path" rather than "PATH"; updating the existing key avoids duplicates.
-  private[node] def pathKey(environment: Map[String, ?]): String =
+  def pathKey(environment: Map[String, ?]): String =
     environment.keys.find(_.equalsIgnoreCase("PATH")).getOrElse("PATH")
+
+  def prependNodeBinToPath(
+    environment: Map[String, String],
+    nodeBin: File,
+    hostEnvironment: Map[String, String]
+  ): Map[String, String] =
+    val userPath: Option[(String, String)] = pathEntry(environment)
+    val hostPath: Option[(String, String)] = pathEntry(hostEnvironment)
+    val key: String = userPath.orElse(hostPath).map(_._1).getOrElse(pathKey(environment ++ hostEnvironment))
+    val current: Option[String] = userPath.orElse(hostPath).map(_._2).filter(_.nonEmpty)
+    val prefix: String = nodeBin.getAbsolutePath
+    val updated: String = current.fold(prefix)(cur => s"$prefix${File.pathSeparator}$cur")
+    environment + (key -> updated)
+
+  private def pathEntry(environment: Map[String, String]): Option[(String, String)] =
+    environment.collectFirst:
+      case (key, value) if key.equalsIgnoreCase("PATH") => (key, value)
 
 final class NodeProject(
   val node: Node,
@@ -122,11 +139,9 @@ final class NodeProject(
   ): Unit = runner.exec(log, (execSpec: ExecSpec) =>
     execSpec.setCommandLine((List(command.getAbsolutePath) ++ arguments).asJava)
     execSpec.environment(nodePathEnvironmentVariable._1, nodePathEnvironmentVariable._2)
-    val existingEnv: Map[String, Object] = execSpec.getEnvironment.asScala.toMap
-    val key: String = NodeProject.pathKey(existingEnv)
-    val prefix: String = node.bin.getAbsolutePath
-    val current: Option[String] = existingEnv.get(key).map(_.toString).filter(_.nonEmpty)
-    val updatedPath: String = current.fold(prefix)(cur => s"$prefix${File.pathSeparator}$cur")
-    execSpec.environment(key, updatedPath)
+    val existingEnv: Map[String, String] = execSpec.getEnvironment.asScala.toMap.map((key, value) => key -> value.toString)
+    val updatedEnv: Map[String, String] = NodeProject.prependNodeBinToPath(existingEnv, node.bin, existingEnv)
+    val key: String = NodeProject.pathKey(updatedEnv)
+    execSpec.environment(key, updatedEnv(key))
     cwd.foreach(execSpec.setWorkingDir)
   )

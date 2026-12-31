@@ -12,6 +12,7 @@ import java.io.{File, InputStream}
 import java.nio.file.Path
 import scala.concurrent.Await
 import scala.concurrent.duration.Duration
+import scala.jdk.CollectionConverters.MapHasAsScala
 
 final class ScalaJSRun(
   val jsEnvKind: JSEnvKind,
@@ -73,7 +74,12 @@ final class ScalaJSRun(
 
   private def nodeLaunch: (String, Map[String, String], List[String]) =
     val executable: String = nodeProject.node.node.getAbsolutePath
-    val env: Map[String, String] = nodeProject.nodeEnv.toMap ++ environment
+    val hostEnvironment: Map[String, String] = System.getenv.asScala.toMap
+    val env: Map[String, String] = NodeProject.prependNodeBinToPath(
+      nodeProject.nodeEnv.toMap ++ environment,
+      nodeProject.node.bin,
+      hostEnvironment
+    )
     // see https://www.scala-js.org/doc/project/webassembly.html
     val wasmArgs: List[String] = if !useWebAssembly then List.empty else List(
       "--experimental-wasm-exnref",           // always required

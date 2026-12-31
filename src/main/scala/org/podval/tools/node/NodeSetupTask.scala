@@ -27,9 +27,9 @@ abstract class NodeSetupTask extends DefaultTask with NodeProjectTask:
   @TaskAction def install(): Unit =
     rememberNodeClassifier()
     val version: Option[Version] = Version(getVersion)
-    val systemNode: Option[Node] = systemNodeOption
+    val systemNode: Option[Node] = NodeInstaller.resolveSystemNode(systemNodeOption)
     if !NodeInstaller.distributionSupported then
-      NodeInstaller.requirePathNode(version, systemNode.isDefined)
+      NodeInstaller.requirePathNode(version, systemNode.isDefined, NodeInstaller.pathRequiredMessage)
     NodeInstaller
       .materialize(
         version = version,
