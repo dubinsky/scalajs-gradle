@@ -13,7 +13,9 @@ final class DependencyRequirement(
     .dependencyNotation
 
   def declaredAs(declared: String): Boolean =
-    declared == dependency.artifact || declared.startsWith(s"${dependency.artifact}_")
+    val named: Boolean = declared == dependency.artifact || declared.startsWith(s"${dependency.artifact}_")
+    // scala3-library_3 is the JVM library. The Scala.js artifact is scala3-library_sjs1_3.
+    named && dependency.backendSuffix.forall(suffix => declared.contains(s"_$suffix"))
 
   def apply(
     project: Project,
