@@ -12,10 +12,13 @@ final class DependencyRequirement(
     .withVersion(scalaLibrary = scalaLibrary, version = version)
     .dependencyNotation
 
-  def declaredAs(declared: String): Boolean =
-    val named: Boolean = declared == dependency.artifact || declared.startsWith(s"${dependency.artifact}_")
+  def declaredAs(declared: org.gradle.api.artifacts.Dependency): Boolean =
+    val named: Boolean =
+      declared.getName == dependency.artifact || declared.getName.startsWith(s"${dependency.artifact}_")
     // scala3-library_3 is the JVM library. The Scala.js artifact is scala3-library_sjs1_3.
-    named && dependency.backendSuffix.forall(suffix => declared.contains(s"_$suffix"))
+    declared.getGroup == dependency.group &&
+      named &&
+      dependency.backendSuffix.forall(suffix => declared.getName.contains(s"_$suffix"))
 
   def apply(
     project: Project,
@@ -53,10 +56,8 @@ object DependencyRequirement:
       ))
 
     def missing(project: Project): Seq[org.gradle.api.artifacts.Dependency] =
-      val declared: Set[String] = Configurations
+      val declared: Seq[org.gradle.api.artifacts.Dependency] = Configurations
         .declaredDependencies(Configurations.configuration(project, configurationName))
-        .map(_.getName)
-        .toSet
       requirements.toSeq
         .filterNot(requirement => declared.exists(requirement.declaredAs))
         .map(requirement => project.getDependencies.create(requirement.notation(scalaLibrary)))
