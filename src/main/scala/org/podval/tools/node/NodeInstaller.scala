@@ -170,8 +170,11 @@ object NodeInstaller extends Installer[Node]:
   private[node] def pathRequiredMessage: String =
     if os == Os.FreeBSD then freeBsdDownloadMessage else muslDownloadMessage
 
-  private[node] def resolveSystemNode(stored: Option[Node]): Option[Node] =
-    stored.filter(exists).orElse(fromOs)
+  private[node] def resolveSystemNode(
+    stored: Option[Node],
+    pathNode: Option[Node] = fromOs
+  ): Option[Node] =
+    stored.filter(exists).orElse(pathNode)
 
   private[node] val freeBsdDownloadMessage: String =
     "Node.js does not publish a FreeBSD distribution. Install Node.js so that node and npm are on PATH, and leave the Node version unset."

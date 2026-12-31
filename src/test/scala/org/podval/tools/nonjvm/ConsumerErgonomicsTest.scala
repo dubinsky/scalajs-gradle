@@ -127,9 +127,17 @@ class ConsumerErgonomicsTest extends AnyFlatSpec, Matchers:
         |    }
         |  }
         |}
+        |dependencies {
+        |  testImplementation scalaBackend.testFramework(org.podval.tools.test.framework.ScalaCheck)
+        |}
         |run {
         |  environment = [ERGONOMICS_ENV: 'from-js-run']
         |  nodeArgs = ['--no-warnings']
+        |}
+        |test {
+        |  testLogging.lifecycle {
+        |    events("STANDARD_OUT")
+        |  }
         |}
         |tasks.register('copyJs', Sync) {
         |  from tasks.named('link').flatMap { it.jsDirectory }
@@ -150,17 +158,57 @@ class ConsumerErgonomicsTest extends AnyFlatSpec, Matchers:
         |    val proc = js.Dynamic.global.process
         |    println("ENV=" + proc.env.ERGONOMICS_ENV)
         |    println("EXEC_ARGV=" + proc.execArgv.asInstanceOf[js.Array[String]].mkString(","))
+        |    val execPath = proc.execPath.toString
+        |    val slash = Math.max(execPath.lastIndexOf('/'), execPath.lastIndexOf('\\'))
+        |    val nodeDir = execPath.substring(0, slash)
+        |    val pathValue = proc.env.PATH
+        |    val pathAlt = proc.env.Path
+        |    val path = if !js.isUndefined(pathValue) then pathValue.toString else if !js.isUndefined(pathAlt) then pathAlt.toString else ""
+        |    val separator = if execPath.contains('\\') then ";" else ":"
+        |    val pathFirst = path.split(separator).headOption.getOrElse("")
         |    val child = js.Dynamic.global.require("child_process")
-        |    println("CHILD_NODE=" + child.execSync("node -v").toString.trim)
-        |    println("PATH_HAS_HOST=" + proc.env.PATH.toString.nonEmpty)
+        |    println("NODE_DIR=" + nodeDir)
+        |    println("PATH_FIRST=" + pathFirst)
+        |    println("CHILD_NODE_PATH=" + child.execSync("node -p process.execPath").toString.trim)
         |""".stripMargin
     )
     project.build("checkGroup") should include("RUN_GROUP application")
     val ran = project.build("run")
     ran should include("ENV=from-js-run")
     ran should include("--no-warnings")
-    ran should include("CHILD_NODE=v")
-    ran should include("PATH_HAS_HOST=true")
+    val nodeDir = printedField(ran, "NODE_DIR")
+    nodeDir should not be empty
+    printedField(ran, "PATH_FIRST") shouldBe nodeDir
+    printedField(ran, "CHILD_NODE_PATH") should startWith(nodeDir)
+    Files.write(
+      File(project.projectDir, "src/test/scala/example/JsPathSpec.scala"),
+      """package example
+        |import org.scalacheck.{Properties, Prop}
+        |import scala.scalajs.js
+        |object JsPathSpec extends Properties("JsPathSpec"):
+        |  property("nodePath") = {
+        |    val proc = js.Dynamic.global.process
+        |    val execPath = proc.execPath.toString
+        |    val slash = Math.max(execPath.lastIndexOf('/'), execPath.lastIndexOf('\\'))
+        |    val nodeDir = execPath.substring(0, slash)
+        |    val pathValue = proc.env.PATH
+        |    val pathAlt = proc.env.Path
+        |    val path = if !js.isUndefined(pathValue) then pathValue.toString else if !js.isUndefined(pathAlt) then pathAlt.toString else ""
+        |    val separator = if execPath.contains('\\') then ";" else ":"
+        |    val pathFirst = path.split(separator).headOption.getOrElse("")
+        |    val child = js.Dynamic.global.require("child_process")
+        |    println("TEST_NODE_DIR=" + nodeDir)
+        |    println("TEST_PATH_FIRST=" + pathFirst)
+        |    println("TEST_CHILD_NODE_PATH=" + child.execSync("node -p process.execPath").toString.trim)
+        |    Prop(pathFirst == nodeDir)
+        |  }
+        |""".stripMargin
+    )
+    val tested = project.build("test", "--info")
+    val testNodeDir = printedField(tested, "TEST_NODE_DIR")
+    testNodeDir should not be empty
+    printedField(tested, "TEST_PATH_FIRST") shouldBe testNodeDir
+    printedField(tested, "TEST_CHILD_NODE_PATH") should startWith(testNodeDir)
     val copied = project.build("copyJs")
     copied should include("BUILD SUCCESSFUL")
     File(project.projectDir, "build/copied-js/main.js").isFile shouldBe true
@@ -201,6 +249,9 @@ class ConsumerErgonomicsTest extends AnyFlatSpec, Matchers:
     ran should include("CWD=workdir")
     val cliArgs = project.build("run", "--args=alpha 'beta gamma'")
     cliArgs should include("ARGS=alpha|beta gamma")
+
+  private def printedField(output: String, name: String): String =
+    output.linesIterator.map(_.trim).find(_.startsWith(s"$name=")).map(_.stripPrefix(s"$name=")).getOrElse("")
 
   private def write(caseName: String, backend: String, fragments: Seq[String]): TestProject =
     val testProject: TestProject = TestProject(Seq("consumer-ergonomics", caseName))

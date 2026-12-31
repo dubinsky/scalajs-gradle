@@ -134,17 +134,21 @@ class NodeClassifierTest extends AnyFlatSpec, Matchers:
     val stored: Node = Node(node = nodeFile, npm = npmFile)
     NodeInstaller.resolveSystemNode(Some(stored)).map(_.node.getAbsolutePath) shouldBe Some(nodeFile.getAbsolutePath)
 
-  it should "use PATH when the stored Node files are missing" in:
+  it should "use the supplied PATH Node when the stored Node files are missing" in:
+    val root = java.nio.file.Files.createTempDirectory("path-node").toFile
+    val nodeFile = java.io.File(root, "node")
+    val npmFile = java.io.File(root, "npm")
+    org.podval.tools.util.Files.write(nodeFile, "node")
+    org.podval.tools.util.Files.write(npmFile, "npm")
+    val pathNode: Node = Node(node = nodeFile, npm = npmFile)
     val stored: Node = Node(node = java.io.File("/missing-node"), npm = java.io.File("/missing-npm"))
-    val resolved: Option[Node] = NodeInstaller.resolveSystemNode(Some(stored))
-    resolved.foreach(node => NodeInstaller.exists(node) shouldBe true)
-    if NodeInstaller.fromOs.isEmpty then resolved shouldBe None
-    else resolved.map(_.node.getAbsolutePath) shouldBe NodeInstaller.fromOs.map(_.node.getAbsolutePath)
+    NodeInstaller.resolveSystemNode(Some(stored), Some(pathNode)).map(_.node.getAbsolutePath) shouldBe
+      Some(nodeFile.getAbsolutePath)
 
   it should "report a PATH miss when neither stored files nor PATH have Node" in:
-    if NodeInstaller.fromOs.isEmpty then
-      NodeInstaller.resolveSystemNode(None) shouldBe None
-      NodeInstaller.resolveSystemNode(Some(Node(java.io.File("/missing-node"), java.io.File("/missing-npm")))) shouldBe None
+    val stored: Node = Node(node = java.io.File("/missing-node"), npm = java.io.File("/missing-npm"))
+    NodeInstaller.resolveSystemNode(None, None) shouldBe None
+    NodeInstaller.resolveSystemNode(Some(stored), None) shouldBe None
 
   "prependNodeBinToPath" should "put the Node bin directory first and keep the host PATH" in:
     val bin = java.io.File("/opt/node/bin")
