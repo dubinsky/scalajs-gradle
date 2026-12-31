@@ -240,6 +240,24 @@ class MixedLifecycleTest extends AnyFlatSpec, Matchers:
       output should include(explicit)
       output should not include default
 
+  "a same-named library from another group" should "not count as an explicit backend library" in:
+    val project = mixedBackend("js-other-group", "js")
+    Files.write(
+      File(project.projectDir, "js/build.gradle"),
+      s"""scala.scalaVersion = '$scala213'
+         |dependencies {
+         |  implementation 'com.example:scalajs-library_2.13:1.22.0'
+         |}
+         |tasks.register('report') {
+         |  def names = configurations.implementation.allDependencies.collect { it.group + ':' + it.name }.sort().join(' ')
+         |  doLast { println 'MODULES ' + names }
+         |}
+         |""".stripMargin
+    )
+    val output = project.build(":js:report")
+    output should include("com.example:scalajs-library_2.13")
+    output should include("org.scala-js:scalajs-library_2.13")
+
   "junit4 on Scala 2" should "add the compiler plugin after an early resolve" in:
     Seq("js", "native").foreach: backend =>
       val project = mixedBackend(s"$backend-junit4-resolve", backend)
