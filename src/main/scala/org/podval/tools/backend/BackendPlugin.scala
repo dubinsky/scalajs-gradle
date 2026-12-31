@@ -50,9 +50,15 @@ final class BackendPlugin @Inject(
   // provider: do not read it here. The parent build script and its afterEvaluate still run.
   private def inheritParentScalaVersion(): Unit =
     Projects.parent(project).foreach: parent =>
-      Extensions.findByType(parent, classOf[ScalaPluginExtension]).foreach: parentScala =>
-        Extensions.findByType(project, classOf[ScalaPluginExtension]).foreach: childScala =>
-          childScala.getScalaVersion.convention(parentScala.getScalaVersion)
+      Extensions.findByType(parent, classOf[ScalaPluginExtension]).foreach: parentExtension =>
+        Extensions.findByType(project, classOf[ScalaPluginExtension]).foreach: childExtension =>
+          childExtension.getScalaVersion.convention(parentExtension.getScalaVersion)
+          // conventions replaces this convention with the scalaVersion Gradle property.
+          // An explicit value set before the child build script survives that replacement.
+          // The child build script can still assign its own scala.scalaVersion.
+          project.beforeEvaluate: _ =>
+            Option(parentExtension.getScalaVersion.getOrNull).filter(_.nonEmpty).foreach: parentVersion =>
+              childExtension.getScalaVersion.set(parentVersion)
 
   // The project property, including -P, wins over the settings extension.
   private def getBackend: Backend = Projects
