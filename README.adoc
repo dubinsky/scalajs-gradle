@@ -1483,9 +1483,13 @@ link {
 
 `buildTarget` defaults to `application` when the task is a test or `mainClass` is set, and to `library-dynamic`
 otherwise.
-`library-static` writes `lib<project>-<mode>.a`, or `<project>-<mode>.lib` on Windows.
-`library-dynamic` writes `lib<project>-<mode>.so`, `.dylib` on macOS, or `.dll` on Windows.
+`library-static` writes `lib<project>-<mode>.a`, or `<project>-<mode>.lib` for a Windows target.
+`library-dynamic` writes `lib<project>-<mode>.so`, `.dylib` for a macOS target, or `.dll` for a Windows target.
+An Apple target other than macOS, such as iOS or visionOS, uses `.so`.
+Mac Catalyst (`macabi`) uses `.dylib`.
 A test adds `-test` before the extension.
+`outputFile` follows the triple recorded from the task's `compileOptions`.
+A `-target` set only in `SCALANATIVE_COMPILE_OPTIONS` can make the linked file's name differ from `outputFile`, so set `-target` in `compileOptions`.
 `sourceLevelDebugging` passes `SourceLevelDebuggingConfig.enabled` and this project's Scala and Java source directories as custom source roots.
 `link` uses the main directories. `linkTest` uses the main directories and then the test directories.
 The directories are sorted. Dependency sources jars are not mapped.

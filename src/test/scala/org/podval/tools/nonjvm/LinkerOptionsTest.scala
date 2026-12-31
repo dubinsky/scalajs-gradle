@@ -147,6 +147,17 @@ class LinkerOptionsTest extends AnyFlatSpec, Matchers:
     selected should include("COMPILE_OPTIONS -DFOO=1,-O2")
     selected should include("OUTPUT libnative-defaults-debug.a")
 
+  it should "name outputFile from a Windows clang target on this host" in:
+    val project = write("native-windows-target", "native", Seq(
+      """link {
+        |  compileOptions = ['--target=x86_64-pc-windows-gnu']
+        |}
+        |""".stripMargin,
+      nativeReport
+    ))
+    val output = project.build("report")
+    output should include("OUTPUT native-windows-target-debug.dll")
+
   it should "see sourceLevelDebugging set on the task" in:
     val project = TestProject(Seq("linker-options", "mixed-debug"))
     val writer = project.writer(None)
