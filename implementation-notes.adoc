@@ -44,7 +44,7 @@ of "Duplicate Content Roots".
 
 So, when running in IntelliJ Idea, the plugin does not add shared directories to the source sets during configuration,
 which lets the project be imported without duplicate content roots.
-Tasks that need those sources add them in `doFirst`.
+Tasks that need those sources attach them during configuration, and attach them again in `doFirst`.
 The add is idempotent.
 
 Of course, with the shared sources not added to the source sets of the backend-specific projects, those sources are not
