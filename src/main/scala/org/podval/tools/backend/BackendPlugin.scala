@@ -1,7 +1,7 @@
 package org.podval.tools.backend
 
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
-import org.gradle.api.plugins.scala.ScalaPlugin
+import org.gradle.api.plugins.scala.{ScalaPlugin, ScalaPluginExtension}
 import org.gradle.api.{Plugin, Project}
 import org.podval.tools.build.Backend
 import org.podval.tools.jvm.JvmBackend
@@ -44,6 +44,15 @@ final class BackendPlugin @Inject(
     backendProject.project.afterEvaluate(_ => backendProject.afterEvaluate())
     
     backendProject.apply()
+    inheritParentScalaVersion()
+
+  // A child that assigns scala.scalaVersion keeps that value. The parent property is a
+  // provider: do not read it here. The parent build script and its afterEvaluate still run.
+  private def inheritParentScalaVersion(): Unit =
+    Projects.parent(project).foreach: parent =>
+      Extensions.findByType(parent, classOf[ScalaPluginExtension]).foreach: parentScala =>
+        Extensions.findByType(project, classOf[ScalaPluginExtension]).foreach: childScala =>
+          childScala.getScalaVersion.convention(parentScala.getScalaVersion)
 
   // The project property, including -P, wins over the settings extension.
   private def getBackend: Backend = Projects

@@ -16,7 +16,7 @@ object JarTask:
         project = project,
         task = jar,
         property = _.getArchiveFileName,
-        convention = noDashInFileNameBeforeAppendix
+        convention = jar => archiveFileName(jar, artifactSuffix)
       )
       Tasks.convention(
         task = jar,
@@ -25,12 +25,16 @@ object JarTask:
       )
   )
 
-  // The only change: no dash before the appendix.
-  // [baseName][appendix]-[version]-[classifier].[extension]
-  private def noDashInFileNameBeforeAppendix(jar: Jar): String =
+  // The plugin suffix is appended without a dash: [baseName][suffix]-[version]-[classifier].[extension].
+  // Any other appendix keeps Gradle's default dash.
+  private def archiveFileName(jar: Jar, artifactSuffix: String): String =
+    val appendix: String = Option(jar.getArchiveAppendix.getOrNull).getOrElse("")
+    val base: String = Option(jar.getArchiveBaseName.getOrNull).getOrElse("")
     val baseAndAppendix: String =
-      Option(jar.getArchiveBaseName.getOrNull).getOrElse("") +
-      Option(jar.getArchiveAppendix.getOrNull).getOrElse("")
+      if artifactSuffix.nonEmpty && appendix == artifactSuffix then base + appendix
+      else if appendix.isEmpty then base
+      else if base.isEmpty then appendix
+      else s"$base-$appendix"
     val withVersion: String = baseAndAppendix + maybe(baseAndAppendix, jar.getArchiveVersion.getOrNull)
     val withClassifier: String = withVersion + maybe(withVersion, jar.getArchiveClassifier.getOrNull)
     val extension: Option[String] = Option(jar.getArchiveExtension.getOrNull).filter(_.nonEmpty)

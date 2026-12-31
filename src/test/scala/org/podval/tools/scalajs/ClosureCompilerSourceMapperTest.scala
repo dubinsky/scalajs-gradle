@@ -31,6 +31,11 @@ class ClosureCompilerSourceMapperTest extends AnyFlatSpec, Matchers:
     withEntry("//# sourceMappingURL="): entry =>
       ClosureCompilerSourceMapper.sourceMapFile(entry) shouldBe None
 
+  it should "trim trailing whitespace on a sourceMappingURL" in:
+    withEntry("//# sourceMappingURL=main.js.map  "): entry =>
+      ClosureCompilerSourceMapper.sourceMapFile(entry).map(_.getCanonicalPath) shouldBe
+        Some(new File(entry.getParentFile, "main.js.map").getCanonicalPath)
+
   it should "return None for a non-file URL and for a scheme-relative URL" in:
     withEntry("//# sourceMappingURL=https://example.com/main.js.map"): entry =>
       ClosureCompilerSourceMapper.sourceMapFile(entry) shouldBe None
@@ -96,6 +101,16 @@ class ClosureCompilerSourceMapperTest extends AnyFlatSpec, Matchers:
       assertion.getDetails.isAssertionFailure shouldBe true
       assertion.getDetails.getExpected shouldBe "expected"
       assertion.getDetails.getActual shouldBe "actual"
+    finally deleteDirectory(directory)
+
+  it should "leave the test failure unmapped when the source map cannot be parsed" in:
+    val directory: File = JFiles.createTempDirectory("closure-compiler-source-mapper").toFile
+    try
+      val mapFile: File = new File(directory, "broken.js.map")
+      Files.write(mapFile, "not a source map")
+      val mapper = ClosureCompilerSourceMapper(mapFile)
+      val failure: TestFailure = mapper.sourceMap(TestFailure.fromTestFrameworkFailure(new RuntimeException("boom")))
+      failure.getDetails.getMessage shouldBe "boom"
     finally deleteDirectory(directory)
 
   private def withEntry(lines: String*)(body: File => Unit): Unit =

@@ -4,6 +4,8 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.gradle.api.tasks.SourceTask
 import org.gradle.api.tasks.bundling.AbstractArchiveTask
+import org.gradle.api.tasks.testing.Test
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.podval.tools.build.{Backend, ScalaVersion}
 import org.podval.tools.util.{Projects, Strings, Tasks}
 import scala.jdk.CollectionConverters.MapHasAsScala
@@ -103,10 +105,13 @@ final class MixedProject private(
     // The root has no single backend. This extension carries useArtifactSuffix for the backend projects.
     UseArtifactSuffix.create(project)
 
-    // Disable tasks.
+    // Disable tasks. ProcessResources extends Copy, and Test extends AbstractTestTask,
+    // so neither is covered by SourceTask or AbstractArchiveTask.
     Set(
       classOf[SourceTask],
-      classOf[AbstractArchiveTask]
+      classOf[AbstractArchiveTask],
+      classOf[ProcessResources],
+      classOf[Test]
     )
       .foreach(Tasks.disable(project, _))
 
@@ -114,11 +119,18 @@ final class MixedProject private(
     subProjects.map(_.project).foreach(Projects.applyPlugin(_, classOf[BackendPlugin]))
 
   override def afterEvaluate(): Unit =
+    // Next NotifyAfterEvaluate batch: a parent build-script afterEvaluate can still set
+    // scala.scalaVersion. Children inherit that version through a lazy convention.
+    project.afterEvaluate(_ => configureSharedSources())
+
+  private def configureSharedSources(): Unit =
     val scalaVersion: ScalaVersion = getScalaVersionFromScalaExtension
-    // A child that already assigned scala.scalaVersion keeps that version.
-    subProjects.foreach(_.setScalaVersionIfAbsent(scalaVersion))
-    // This callback is already the parent's afterEvaluate.
+    // This callback runs after the parent's build-script afterEvaluate.
     // Attach scala-3 under the parent's own src before children copy those directories.
     sharedSelf.foreach(_.addVersionSpecificSourcesNow(scalaVersion))
     // Shared projects keep the parent Scala version. Each backend scans its own version.
-    sharedProjects.foreach(_.addVersionSpecificSources(scalaVersion))
+    // afterEvaluate throws once the shared project is evaluated, which happens first
+    // when the parent calls evaluationDependsOnChildren().
+    sharedProjects.foreach: shared =>
+      if shared.project.getState.getExecuted then shared.addVersionSpecificSourcesNow(scalaVersion)
+      else shared.addVersionSpecificSources(scalaVersion)

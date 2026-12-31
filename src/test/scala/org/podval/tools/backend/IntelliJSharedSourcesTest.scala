@@ -38,7 +38,7 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
     compiled(project, "shared/Extra.class") shouldBe true
     compiled(project, "jvm/Use.class") shouldBe true
 
-  "an IntelliJ mixed build" should "keep shared directories off the backend source set until a source task runs" in:
+  "an IntelliJ mixed build" should "keep shared directories off the backend source set through projectsEvaluated" in:
     val project = mixedProject("idea-shared", ideaActive = true, extraSharedSrcDir = false)
     val first = project.build("--info", "report")
     first should include("[IJ]")
@@ -101,6 +101,44 @@ class IntelliJSharedSourcesTest extends AnyFlatSpec, Matchers:
     val testSourcesJar = jarEntries(File(libsDir, "jvm_3-test-sources.jar"))
     testSourcesJar should contain("shared/SharedTest.scala")
     testSourcesJar should contain("shared-test.txt")
+
+  it should "compile a backend whose sources are only shared, and rebuild when only a shared file changes" in:
+    val daemonJvmArguments = Seq("-Didea.active=true", "-Dorg.podval.tools.test.daemon=intellij-shared-sources")
+    val project = TestProject(Seq("intellij-shared-sources", "idea-shared-only"), daemonJvmArguments)
+    val writer = project.writer(None)
+    writer.writeSettings(Seq(
+      Fragments.settingsManagement,
+      Fragments.rootProjectName("idea-shared-only"),
+      Fragments.includeScalaJsPluginBuild,
+      Fragments.includeSubprojects(Seq("jvm", "shared"))
+    ))
+    writer.writeBuild(Seq(
+      Fragments.applyScalaJsPlugin,
+      Fragments.scalaVersion(scala3)
+    ))
+    Files.write(File(project.projectDir, "jvm/build.gradle"), "")
+    Files.write(File(project.projectDir, "shared/build.gradle"), "")
+    Files.write(
+      File(project.projectDir, "shared/src/main/scala/shared/Shared.scala"),
+      """package shared
+        |object Shared:
+        |  def marker: Int = 1
+        |""".stripMargin
+    )
+    val first = project.build(":jvm:compileScala")
+    first should not include "> Task :jvm:compileScala NO-SOURCE"
+    compiled(project, "shared/Shared.class") shouldBe true
+
+    Files.write(
+      File(project.projectDir, "shared/src/main/scala/shared/Shared.scala"),
+      """package shared
+        |object Shared:
+        |  def marker: Int = 2
+        |""".stripMargin
+    )
+    val second = project.build(":jvm:compileScala")
+    second should not include "> Task :jvm:compileScala UP-TO-DATE"
+    compiled(project, "shared/Shared.class") shouldBe true
 
   it should "attach child-version shared sources when the parent has no matching version-specific root" in:
     val daemonJvmArguments = Seq("-Didea.active=true", "-Dorg.podval.tools.test.daemon=intellij-shared-sources")

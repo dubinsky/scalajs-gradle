@@ -37,11 +37,15 @@ final class SingleBackendProject(
     project.getGradle.projectsEvaluated(_ => configurePublishedCoordinates())
   
   override def afterEvaluate(): Unit =
-    // Next NotifyAfterEvaluate batch: after a build-script afterEvaluate on this project,
-    // and after the mixed parent (configured first) has assigned useArtifactSuffix.
-    // Before state.configured(), so a project dependency freezes the suffixed jar name.
+    // Version work first, then jar names. Both run in the next NotifyAfterEvaluate batch,
+    // after a build-script afterEvaluate on this project that can still set scala.scalaVersion.
+    // recheckScalaLibrary belongs in the version-work callback: dependencies {} may already
+    // have cached the library, and jar naming reads getScalaLibrary.
+    // Jar names stay before state.configured(), so a project dependency freezes the suffixed name.
+    project.afterEvaluate(_ => configureVersionWork())
     project.afterEvaluate(_ => configureJarArtifacts())
 
+  private def configureVersionWork(): Unit =
     val extension: BackendExtension = BackendExtension.get(project)
     extension.recheckScalaLibrary()
 
@@ -110,5 +114,14 @@ final class SingleBackendProject(
     else shared.afterEvaluate(_ => attach())
 
 object SingleBackendProject:
-  private[backend] def isVersionSpecific(directory: File): Boolean =
-    directory.getName.startsWith("scala-") || directory.getName.startsWith("resources-")
+  // A shared directory such as scala-common is an ordinary shared root.
+  // scala-3 and scala-2.13 stay version-specific even when they do not match this project.
+  private[podval] def isVersionSpecific(directory: File): Boolean =
+    versionSuffix(directory.getName).exists(isVersionSuffix)
+
+  private def versionSuffix(name: String): Option[String] =
+    Strings.detectPrefix(name, "scala-").orElse(Strings.detectPrefix(name, "resources-"))
+
+  private def isVersionSuffix(suffix: String): Boolean =
+    suffix.nonEmpty && suffix.split("\\.", -1).forall: segment =>
+      segment.nonEmpty && segment.head.isDigit

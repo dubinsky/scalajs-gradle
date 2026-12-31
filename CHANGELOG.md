@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Compile ordinary shared directories such as `scala-common`, inherit the mixed-parent Scala version lazily,
+  and let a build-script `afterEvaluate` set that version.
+  `evaluationDependsOnChildren()` requires the parent Scala version to be set before that call.
+  Disable `processResources` and `test` on the mixed parent.
+- Attach IntelliJ shared sources to compile, resource, and sources-jar tasks during configuration, including the test tasks,
+  so a shared-only backend is not `NO-SOURCE` and a shared-only change is not `UP-TO-DATE`.
+- Pass sorted Scala Native debug source directories, include main sources for `linkTest`, and document that dependency sources jars are not mapped.
+- Keep Gradle's dash before a custom jar appendix, map test-failure causes, and show `file:` source locations as filesystem paths.
 - Keep Windows path backslashes in Node `arguments`, `--node-arguments`, `--npm-arguments`, and Scala Native `--args`.
   Outside single quotes, a backslash escapes only a quote or whitespace.
   `C:\foo\bar.js` and `\\server\share\file.js` stay intact, and `\\` is no longer collapsed to `\`.
