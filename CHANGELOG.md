@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Keep Windows path backslashes in Node `arguments`, `--node-arguments`, `--npm-arguments`, and Scala Native `--args`.
+  Outside single quotes, a backslash escapes only a quote or whitespace.
+  `C:\foo\bar.js` and `\\server\share\file.js` stay intact, and `\\` is no longer collapsed to `\`.
 - Match dependency artifacts before parsing compound versions, so an unrelated `+` version does not fail Scala Native configuration.
 - Look up declared dependencies in extended configurations such as `api`.
 - Select the plugin Scala library without depending on ambient classpath order, and recheck the whole library before shared sources attach.

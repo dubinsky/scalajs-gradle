@@ -16,8 +16,15 @@ class ConsumerErgonomicsTest extends AnyFlatSpec, Matchers:
     Strings.splitCommandLine("") shouldBe Seq.empty[String]
     Strings.splitCommandLine("  --flag   value  ") shouldBe Seq("--flag", "value")
     Strings.splitCommandLine("""--msg "hello world" 'a b' foo\ bar""") shouldBe Seq("--msg", "hello world", "a b", "foo bar")
+    Strings.splitCommandLine("""C:\foo\bar.js""") shouldBe Seq("""C:\foo\bar.js""")
+    Strings.splitCommandLine("""\\server\share\file.js""") shouldBe Seq("""\\server\share\file.js""")
+    Strings.splitCommandLine(""""C:\Program Files\app.js"""") shouldBe Seq("""C:\Program Files\app.js""")
+    Strings.splitCommandLine("""C:\foo\bar.js\""") shouldBe Seq("""C:\foo\bar.js\""")
+    Strings.splitCommandLine("""C:\\foo\\bar.js""") shouldBe Seq("""C:\\foo\\bar.js""")
     intercept[IllegalArgumentException]:
       Strings.splitCommandLine("""--msg "unterminated""")
+    intercept[IllegalArgumentException]:
+      Strings.splitCommandLine(""""C:\foo\"""")
 
   "SbtTestFramework.Options" should "copy args in copyFrom" in:
     val original = SbtTestFramework.Options()
