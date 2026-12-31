@@ -1,8 +1,10 @@
 package org.podval.tools.test.filter
 
+import org.podval.tools.test.run.Selectors
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.prop.{TableDrivenPropertyChecks, TableFor3, TableFor4}
+import sbt.testing.TestWildcardSelector
 
 class TestFilterTest extends AnyFlatSpec, TableDrivenPropertyChecks, Matchers:
   it should "work with empty patterns" in :
@@ -41,12 +43,26 @@ class TestFilterTest extends AnyFlatSpec, TableDrivenPropertyChecks, Matchers:
     methodExclude.matchClass("org.example.BarTest") shouldBe Some(TestFilterMatch.Suite)
 
   it should "treat a trailing method wildcard as a substring" in:
-    TestFilter(Set("org.podval.tools.test.SomeTestClass.succ*"), Set.empty, Set.empty)
-      .matchClass("org.podval.tools.test.SomeTestClass") shouldBe
-      Some(TestFilterMatch.Tests(Set.empty, Set("succ")))
-    // sbt TestWildcardSelector selects a name that contains the string, including one that does not start with it.
-    "asuccess".contains("succ") shouldBe true
-    "asuccess".startsWith("succ") shouldBe false
+    val className: String = "org.podval.tools.test.SomeTestClass"
+    val matched: Option[TestFilterMatch] =
+      TestFilter(Set(s"$className.succ*"), Set.empty, Set.empty).matchClass(className)
+    matched shouldBe Some(TestFilterMatch.Tests(Set.empty, Set("succ")))
+
+    val selectors: Selectors = matched match
+      case Some(TestFilterMatch.Tests(testNames, testWildcards)) =>
+        Selectors(testNames.toArray, testWildcards.toArray)
+      case other => fail(s"expected a method filter, got $other")
+    selectors.selectors.length shouldBe 1
+    selectors.selectors.head match
+      case selector: TestWildcardSelector => selector.testWildcard shouldBe "succ"
+      case other => fail(s"expected TestWildcardSelector, got $other")
+
+    // Intersect keeps an exact name when that name contains the wildcard, including a name that does not start with it.
+    def intersected(method: String): Option[TestFilterMatch] =
+      TestFilter(Set(s"$className.succ*"), Set.empty, Set(s"$className.$method")).matchClass(className)
+    intersected("asuccess") shouldBe Some(TestFilterMatch.Tests(Set("asuccess"), Set.empty))
+    intersected("success") shouldBe Some(TestFilterMatch.Tests(Set("success"), Set.empty))
+    intersected("other") shouldBe None
 
   it should "calculate included methods" in:
     val data: TableFor3[String, String, Option[TestFilterMatch]] = Table(
