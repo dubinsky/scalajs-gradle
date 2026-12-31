@@ -30,6 +30,7 @@ object TestTask:
       testTask.setGroup(Tasks.verificationGroup)
       testTask.useSbt()
       testTask.getTestsCanNotBeForked.convention(testsCanNotBeForked)
+      testTask.getTestReportsDirectory.set(project.getLayout.getBuildDirectory.dir("reports/tests"))
   )
 
 @CacheableTask
@@ -74,8 +75,11 @@ abstract class TestTask[B <: Backend] extends Test
     dryRun = getDryRun,
     // delayed: not available at the time of the TestFramework construction (task creation)
     testEnvironment = () => getTestEnvironment,
-    output = () => output
+    output = () => output,
+    reportsDirectory = () => getTestReportsDirectory.get.getAsFile.getAbsolutePath
   )
+
+  @org.gradle.api.tasks.Internal def getTestReportsDirectory: org.gradle.api.file.DirectoryProperty
   
   // Since Gradle's Test task manipulates the test framework in its `executeTests()`,
   // best be done with this here, before `super.createTestExecuter()` is called.

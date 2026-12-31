@@ -18,7 +18,8 @@ final class RunTestDefinitionProcessorFactory[D <: TestDefinition](
   args: Array[String] = Array.empty,
   output: Output,
   dryRun: Boolean,
-  isJvm: Boolean
+  isJvm: Boolean,
+  reportsDirectory: String
 ) extends WorkerTestDefinitionProcessorFactory[D] with Serializable:
 
   private def create(
@@ -32,7 +33,8 @@ final class RunTestDefinitionProcessorFactory[D <: TestDefinition](
     dryRun = dryRun,
     idGenerator = idGenerator,
     clock = clock,
-    isJvm = isJvm
+    isJvm = isJvm,
+    reportsDirectory = reportsDirectory
   )
   
   override def create(

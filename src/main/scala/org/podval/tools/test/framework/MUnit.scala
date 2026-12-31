@@ -25,3 +25,6 @@ object MUnit extends ScalaTestFramework(
     if isJvm
     then additionalOptions // from 1.2.4, JVM-only options cause exception when not running on JVM
     else Array.empty
+
+  override def additionalOptions(isJvm: Boolean, reportsDirectory: String): Array[String] =
+    additionalOptions(isJvm)

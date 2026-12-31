@@ -21,7 +21,8 @@ final class RunTestDefinitionProcessor[D <: TestDefinition](
   dryRun: Boolean,
   idGenerator: IdGenerator[?],
   clock: Clock,
-  isJvm: Boolean
+  isJvm: Boolean,
+  reportsDirectory: String = ""
 ) extends TestDefinitionProcessor[D]:
 
   private var testResultProcessorOpt: Option[TestResultProcessor] = None
@@ -41,7 +42,7 @@ final class RunTestDefinitionProcessor[D <: TestDefinition](
   private def getRunner(framework: TestFramework.Loaded): Runner = synchronized:
     arrayFind(runners, _._1 == framework.nameSbt).map(_._2).getOrElse:
       val frameworkArgs: Array[String] = arrayConcat(
-        framework.framework.additionalOptions(isJvm),
+        framework.framework.additionalOptions(isJvm, reportsDirectory),
         framework.framework.tagOptions.map(_.args(includeTags, excludeTags)).getOrElse(Array.empty)
       )
       val runnerArgs: Array[String] = arrayConcat(frameworkArgs, args)
@@ -62,7 +63,7 @@ final class RunTestDefinitionProcessor[D <: TestDefinition](
           testId = RunTestDefinitionProcessor.rootTestSuiteIdPlaceholder,
           annotation = "test framework summary",
           logLevel = LogLevel.INFO,
-          message = s"[${entry._1}]\n$summary"
+          message = s"[${TestFramework.forNameSbt(entry._1).name}]\n$summary"
         )
       catch case NonFatal(throwable) =>
         if firstFailure == null then firstFailure = throwable
