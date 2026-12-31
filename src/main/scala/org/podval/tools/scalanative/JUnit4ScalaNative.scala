@@ -9,5 +9,5 @@ object JUnit4ScalaNative extends NonJvmJUnit4TestFramework(
   artifact = "junit-runtime",
   nameSbt = "Scala Native JUnit test framework",
   className = "scala.scalanative.junit.JUnitFramework",
-  sharedPackages = List("com.novocode.junit", "junit.framework", "junit.extensions", "org.junit")
+  sharedPackages = Array("com.novocode.junit", "junit.framework", "junit.extensions", "org.junit")
 )

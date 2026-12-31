@@ -9,10 +9,10 @@ abstract class ScalaTestFramework(
   artifact: String,
   nameSbt: String,
   className: String,
-  sharedPackages: List[String],
-  tagOptions: Option[TagOptions] = None,
-  usesTestSelectorAsNested: Boolean = false,
-  additionalOptions: Array[String] = Array.empty
+  sharedPackages: Array[String],
+  tagOptions: Option[TagOptions],
+  usesTestSelectorAsNested: Boolean,
+  additionalOptions: Array[String]
 ) extends TestFramework(
   name = name,
   nameSbt = nameSbt,

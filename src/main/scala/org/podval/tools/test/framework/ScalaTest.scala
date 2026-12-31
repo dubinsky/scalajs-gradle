@@ -13,6 +13,8 @@ object ScalaTest extends ScalaTestFramework(
   artifact = "scalatest",
   versionDefault = Version("3.2.20"),
   className = "org.scalatest.tools.Framework",
-  sharedPackages = List("org.scalatest"),
-  tagOptions = TagOptions.OptionPerValue("-n", "-l")
+  sharedPackages = Array("org.scalatest"),
+  tagOptions = TagOptions.OptionPerValue("-n", "-l"),
+  usesTestSelectorAsNested = false,
+  additionalOptions = new Array[String](0)
 )

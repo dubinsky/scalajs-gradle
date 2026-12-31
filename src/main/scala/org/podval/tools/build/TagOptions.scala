@@ -28,7 +28,8 @@ object TagOptions:
       excludeTagsOption
     ))
   
-  case object OptionPerValue extends Style:
+  // A plain object, not a case object: a Scala 3 case object implements Mirror, which Scala 2.12 does not have.
+  object OptionPerValue extends Style:
     override def toStrings(name: String, values: Array[String]): Array[String] =
       arrayFlatMap(values, (value: String) => Array(name, value))
 
@@ -40,8 +41,8 @@ object TagOptions:
       then Array.empty
       else toStrings(name, writeStrings(values, ","))
 
-  case object ListWithEq extends ListOptionStyle:
+  object ListWithEq extends ListOptionStyle:
     override protected def toStrings(name: String, valuesString: String): Array[String] = Array(s"$name=$valuesString")
 
-  case object ListWithoutEq extends ListOptionStyle:
+  object ListWithoutEq extends ListOptionStyle:
     override protected def toStrings(name: String, valuesString: String): Array[String] = Array(name, valuesString)

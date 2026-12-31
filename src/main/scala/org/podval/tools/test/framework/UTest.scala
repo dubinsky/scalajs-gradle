@@ -15,5 +15,8 @@ object UTest extends ScalaTestFramework(
     "utest.runner.Framework", // returns correct summary, but writes progress to standard out
   // we are better off with the one that returns the actual summary:
   // anyway, `MUnit` and `ZIO Test` also write progress to standard out ;)
-  sharedPackages = List("utest.runner")
+  sharedPackages = Array("utest.runner"),
+  tagOptions = None,
+  usesTestSelectorAsNested = false,
+  additionalOptions = new Array[String](0)
 )

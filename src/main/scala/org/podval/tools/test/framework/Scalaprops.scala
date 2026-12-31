@@ -9,5 +9,8 @@ object Scalaprops extends ScalaTestFramework(
   artifact = "scalaprops",
   versionDefault = Version("0.12.1"),
   className = "scalaprops.ScalapropsFramework",
-  sharedPackages = List("scalaprops")
+  sharedPackages = Array("scalaprops"),
+  tagOptions = None,
+  usesTestSelectorAsNested = false,
+  additionalOptions = new Array[String](0)
 )

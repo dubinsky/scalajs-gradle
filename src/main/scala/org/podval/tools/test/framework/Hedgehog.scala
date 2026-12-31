@@ -9,5 +9,8 @@ object Hedgehog extends ScalaTestFramework(
   artifact = "hedgehog-sbt",
   versionDefault = Version("0.16.0"),
   className = "hedgehog.sbt.Framework",
-  sharedPackages = List("hedgehog")
+  sharedPackages = Array("hedgehog"),
+  tagOptions = None,
+  usesTestSelectorAsNested = false,
+  additionalOptions = new Array[String](0)
 )

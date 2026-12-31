@@ -10,7 +10,10 @@ object AirSpec extends ScalaTestFramework(
   artifact = "airspec",
   versionDefault = Version("2026.2.5"),
   className = "wvlet.airspec.Framework",
-  sharedPackages = List("wvlet.airspec")
+  sharedPackages = Array("wvlet.airspec"),
+  tagOptions = None,
+  usesTestSelectorAsNested = false,
+  additionalOptions = new Array[String](0)
 ):
   // Note: Scala Native is supported only on Scala 3
   override def isBackendSupported(backend: Backend, isScala3: Boolean): Boolean = backend match

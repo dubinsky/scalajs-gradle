@@ -9,5 +9,8 @@ object WeaverTest extends ScalaTestFramework(
   artifact = "weaver-cats",
   versionDefault = Version("0.13.2"),
   className = "weaver.framework.CatsEffect",
-  sharedPackages = List("weaver")
+  sharedPackages = Array("weaver"),
+  tagOptions = None,
+  usesTestSelectorAsNested = false,
+  additionalOptions = new Array[String](0)
 )

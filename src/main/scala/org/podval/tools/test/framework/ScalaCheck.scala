@@ -11,5 +11,8 @@ object ScalaCheck extends ScalaTestFramework(
   artifact = "scalacheck",
   versionDefault = Version("1.20.0"),
   className = "org.scalacheck.ScalaCheckFramework",
-  sharedPackages = List("org.scalacheck")
+  sharedPackages = Array("org.scalacheck"),
+  tagOptions = None,
+  usesTestSelectorAsNested = false,
+  additionalOptions = new Array[String](0)
 )

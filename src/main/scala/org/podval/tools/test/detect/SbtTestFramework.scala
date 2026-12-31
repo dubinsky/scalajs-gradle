@@ -175,26 +175,25 @@ class SbtTestFramework(
     jars = List()
   )
 
-  private def sharedPackages: List[String] =
+  private def sharedPackages: java.util.List[String] =
     // Since DefaultTestExecuter calls TestFramework.getWorkerConfigurationAction
     // before calling TestFramework.getDetector and setting its classpath,
     // and this is used in the getWorkerConfigurationAction,
     // we do not yet know what frameworks were actually loaded,
     // so we have to take into account all that could load - depending on the back-end in use.
-    testEnvironment().frameworks.flatMap(_.sharedPackages) ++
-    List(
-      // Scala 3 and Scala 2 libraries;
-      // when running on Scala 3, both jars themselves are already on the classpath;
-      // when running on Scala 2, Scala 2 library jar is already on the classpath,
-      // and Scala 3 library jar is added to the implementation classpath above.
-      "scala",
-
-      // "test-interface"; jar itself is already on the classpath
-      "sbt.testing",
-
-      // "groovy" module added to the applicationClasspath
-      "org.codehaus.groovy"
-    )
+    val packages: java.util.ArrayList[String] = new java.util.ArrayList[String]
+    testEnvironment().frameworks.foreach: framework =>
+      framework.sharedPackages.foreach(packages.add)
+    // Scala 3 and Scala 2 libraries;
+    // when running on Scala 3, both jars themselves are already on the classpath;
+    // when running on Scala 2, Scala 2 library jar is already on the classpath,
+    // and Scala 3 library jar is added to the implementation classpath above.
+    packages.add("scala")
+    // "test-interface"; jar itself is already on the classpath
+    packages.add("sbt.testing")
+    // "groovy" module added to the applicationClasspath
+    packages.add("org.codehaus.groovy")
+    packages
 
   private def getImplementationClasspath(builder: DefaultWorkerProcessBuilder): List[URL] = Reflection
     .Get[java.util.List[URL], DefaultWorkerProcessBuilder]("implementationClassPath")(builder)
@@ -212,6 +211,6 @@ class SbtTestFramework(
       applicationClasspathAdditions.map(Files.url2file).asJava
     )
 
-    builder.sharedPackages(sharedPackages.asJava)
+    builder.sharedPackages(sharedPackages)
 
     ()

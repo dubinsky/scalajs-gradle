@@ -36,7 +36,7 @@ object TestClassRun:
     result
 
   private def writeNames(array: Array[String]): String =
-    writeField(array.length.toString).concat(writeFields(array))
+    writeField(Integer.toString(array.length)).concat(writeFields(array))
 
   def write(value: TestClassRun): String = writeFields(arrayConcat(
     Array(
@@ -64,12 +64,16 @@ object TestClassRun:
 
   final def read(string: String): TestClassRun =
     val strings: Array[String] = readFields(string, fieldCount)
+    // Parse the names before loading the framework. The worker may be on Scala 2.12,
+    // and a framework class built for Scala 3 is a separate load.
+    val testNames: Array[String] = readNames(strings(3))
+    val testWildcards: Array[String] = readNames(strings(4))
     TestClassRun(
       framework = TestFramework.forNameSbt(strings(0)).load,
       className = strings(1),
       explicitlySpecified = readBoolean(strings(2)),
-      testNames = readNames(strings(3)),
-      testWildcards = readNames(strings(4)),
+      testNames = testNames,
+      testWildcards = testWildcards,
       fingerprint =
         if readBoolean(strings(5))
         then Fingerprints.annotated(
@@ -85,7 +89,7 @@ object TestClassRun:
 
   private def readNames(string: String): Array[String] =
     val counted: (String, String) = readField(string)
-    val count: Int = counted._1.toInt
+    val count: Int = Integer.parseInt(counted._1)
     val names: Array[String] = readFields(counted._2, count)
     names
 

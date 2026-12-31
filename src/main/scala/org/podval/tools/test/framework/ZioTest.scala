@@ -20,9 +20,10 @@ object ZioTest extends ScalaTestFramework(
   artifact = "zio-test-sbt",
   versionDefault = Version("2.1.28"),
   className = "zio.test.sbt.ZTestFramework",
-  sharedPackages = List("zio.test.sbt"),
+  sharedPackages = Array("zio.test.sbt"),
   tagOptions = TagOptions.OptionPerValue("-tags", "-ignore-tags"),
-  additionalOptions = Array.empty
+  usesTestSelectorAsNested = false,
+  additionalOptions = new Array[String](0)
 ):
   // ZIO Test writes test report "test-reports-zio/output.json" into "target", which makes sense for sbt.
   override def additionalOptions(isJvm: Boolean, reportsDirectory: String): Array[String] =
