@@ -830,6 +830,7 @@ dependencies {
 
 If `org.scala-js:scalajs-library` dependency is specified explicitly, plugin uses its version for other Scala.js
 dependencies that it adds.
+A declaration on `api` counts, because `implementation` extends `api` when the `java-library` plugin is applied.
 
 Plugin creates `scalajs` configuration for `Scala.js` dependencies used by the plugin itself.
 
