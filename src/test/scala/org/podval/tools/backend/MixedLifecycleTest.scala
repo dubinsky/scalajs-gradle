@@ -11,6 +11,25 @@ class MixedLifecycleTest extends AnyFlatSpec, Matchers:
   private val scala3 = ScalaBinaryVersion.Scala3WithScala3Library.scalaVersionDefault
   private val scala213 = ScalaBinaryVersion.Scala2_13.scalaVersionDefault
 
+  "a shared scala-3 directory" should "compile into the backend" in:
+    val project = mixed("scala-3-root")
+    Files.write(
+      File(project.projectDir, "shared/src/main/scala-3/shared/Only3.scala"),
+      """package shared
+        |object Only3:
+        |  def marker: Int = 3
+        |""".stripMargin
+    )
+    Files.write(
+      File(project.projectDir, "jvm/src/main/scala/jvm/Use.scala"),
+      """package jvm
+        |object Use:
+        |  def marker: Int = shared.Only3.marker
+        |""".stripMargin
+    )
+    project.build(":jvm:compileScala")
+    File(project.projectDir, "jvm/build/classes/scala/main/shared/Only3.class").isFile shouldBe true
+
   "a shared scala-common directory" should "compile as an ordinary shared root" in:
     val project = mixed("scala-common")
     Files.write(
@@ -151,42 +170,47 @@ class MixedLifecycleTest extends AnyFlatSpec, Matchers:
     output should include("PROCESS false")
     output should include("TEST false")
 
-  "a JS backend afterEvaluate Scala version" should "select dependencies for that version" in:
-    val project = mixedBackend("js-after-evaluate", "js")
-    Files.write(
-      File(project.projectDir, "js/build.gradle"),
-      s"""afterEvaluate {
-         |  scala.scalaVersion = '$scala213'
-         |}
-         |tasks.register('report') {
-         |  def names = configurations.runtimeClasspath.incoming.artifacts.artifacts.collect {
-         |    it.id.componentIdentifier.displayName
-         |  }.sort().join(' ')
-         |  doLast { println 'ARTIFACTS ' + names }
-         |}
-         |""".stripMargin
-    )
-    Files.write(
-      File(project.projectDir, "js/src/main/scala/example/Main.scala"),
-      """package example
-        |object Main
-        |""".stripMargin
-    )
-    val output = project.build(":js:report")
-    output should include("_sjs1_2.13")
-    output should not include "_sjs1_3:"
+  "a backend afterEvaluate Scala version" should "select JS and Native dependencies for that version" in:
+    Seq(
+      ("js", "_sjs1_2.13", "_sjs1_3:"),
+      ("native", "_native0.5_2.13", "_native0.5_3:")
+    ).foreach: (backend, expected, unexpected) =>
+      val project = mixedBackend(s"$backend-after-evaluate", backend)
+      Files.write(
+        File(project.projectDir, s"$backend/build.gradle"),
+        s"""afterEvaluate {
+           |  scala.scalaVersion = '$scala213'
+           |}
+           |tasks.register('report') {
+           |  def names = configurations.runtimeClasspath.incoming.artifacts.artifacts.collect {
+           |    it.id.componentIdentifier.displayName
+           |  }.sort().join(' ')
+           |  doLast { println 'ARTIFACTS ' + names }
+           |}
+           |""".stripMargin
+      )
+      Files.write(
+        File(project.projectDir, s"$backend/src/main/scala/example/Main.scala"),
+        """package example
+          |object Main
+          |""".stripMargin
+      )
+      val output = project.build(s":$backend:report")
+      output should include(expected)
+      output should not include unexpected
 
-  it should "fail when the Scala version changes after backend dependencies were selected" in:
-    val project = mixedBackend("js-after-evaluate-late", "js")
-    Files.write(
-      File(project.projectDir, "js/build.gradle"),
-      s"""afterEvaluate {
-         |  configurations.runtimeClasspath.resolve()
-         |  scala.scalaVersion = '$scala213'
-         |}
-         |""".stripMargin
-    )
-    project.buildAndFail(":js:jar") should include("does not match scala.scalaVersion")
+  it should "fail on JS and Native when the Scala version changes after backend dependencies were selected" in:
+    Seq("js", "native").foreach: backend =>
+      val project = mixedBackend(s"$backend-after-evaluate-late", backend)
+      Files.write(
+        File(project.projectDir, s"$backend/build.gradle"),
+        s"""afterEvaluate {
+           |  configurations.runtimeClasspath.resolve()
+           |  scala.scalaVersion = '$scala213'
+           |}
+           |""".stripMargin
+      )
+      project.buildAndFail(s":$backend:jar") should include("does not match scala.scalaVersion")
 
   "backend configuration" should "run once on JS and Native" in:
     Seq("js", "native").foreach: backend =>

@@ -177,14 +177,41 @@ abstract class NonJvmBackend(
     Configurations.testScalaCompilerPluginsName
   )
 
+  final override protected def requirementsForProvider(
+    project: Project,
+    projectScalaLibrary: ScalaLibrary,
+    pluginScalaLibrary: ScalaLibrary
+  ): Seq[DependencyRequirement.Many] =
+    requirements(
+      project,
+      projectScalaLibrary,
+      pluginScalaLibrary,
+      library(projectScalaLibrary).versionDefault,
+      junit4present = false
+    )
+
   final override protected def requirements(
     project: Project,
     projectScalaLibrary: ScalaLibrary,
     pluginScalaLibrary: ScalaLibrary
   ): Seq[DependencyRequirement.Many] =
-    val isProjectScala3: Boolean = projectScalaLibrary.scalaVersion.binaryVersion.isScala3
+    requirements(
+      project,
+      projectScalaLibrary,
+      pluginScalaLibrary,
+      backendVersion(project, projectScalaLibrary),
+      junit4present(project)
+    )
 
-    val backendVersion: Version = NonJvmBackend.this.backendVersion(project, projectScalaLibrary)
+  private def requirements(
+    project: Project,
+    projectScalaLibrary: ScalaLibrary,
+    pluginScalaLibrary: ScalaLibrary,
+    backendVersion: Version,
+    junit4present: Boolean
+  ): Seq[DependencyRequirement.Many] =
+    val isProjectScala3: Boolean = projectScalaLibrary.scalaVersion.binaryVersion.isScala3
+    
     
     def one(configurationName: String, dependency: ScalaDependency) = DependencyRequirement.Many(
       configurationName = configurationName,
@@ -212,7 +239,7 @@ abstract class NonJvmBackend(
     ) ++
     (if areCompilerPluginsBuiltIntoScala3 && isProjectScala3 then Seq.empty else
       Seq(one(Configurations.scalaCompilerPluginsName, compilerPlugin.scalaCompilerPlugin)) ++
-      (if !junit4present(project) then Seq.empty else
+      (if !junit4present then Seq.empty else
         Seq(one(Configurations.testScalaCompilerPluginsName, junit4Plugin.scalaCompilerPlugin))
       )
     )
