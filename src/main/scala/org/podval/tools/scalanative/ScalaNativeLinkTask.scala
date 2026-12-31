@@ -160,14 +160,10 @@ object ScalaNativeLinkTask:
     else if value.startsWith("tvos") then "tvos"
     else if value.startsWith("watchos") then "watchos"
     else if value.startsWith("xros") || value.startsWith("visionos") then "xros"
-    else if value.startsWith("macos") then "macosx"
-    else if value.startsWith("darwin") then "darwin"
     else "unknown"
 
   private def parseEnv(value: String): String =
-    if value.startsWith("macabi") then "macabi"
-    else if value.startsWith("simulator") then "simulator"
-    else "unknown"
+    if value.startsWith("macabi") then "macabi" else "unknown"
 
   def configureTasks(project: Project): Unit =
     val projectName: String = project.getName
