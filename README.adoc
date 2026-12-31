@@ -1213,7 +1213,8 @@ Register `org.podval.tools.node.NodeTask.NpmRunTask` with `arguments = 'exec vit
 That task depends on `link`.
 `npm` runs in the project directory, so Vite resolves from that project's `node_modules`.
 `arguments` is one string.
-The task splits it on whitespace, honors single and double quotes, and treats a backslash as an escape only before a quote or whitespace.
+The task splits it on whitespace, honors single and double quotes, and, outside single quotes, treats a backslash as an escape only before a quote or whitespace.
+Inside single quotes, a backslash stays literal.
 `'exec vite build'` becomes the three arguments `exec`, `vite`, and `build`.
 A Windows path such as `C:\foo\bar.js` or `\\server\share\file.js` stays one argument.
 A path with spaces needs quotes, for example `"C:\Program Files\app.js"`.
@@ -1507,7 +1508,7 @@ Plugin adds `run` task in the `application` group for running the main code (if 
 this task automatically depends on the `link` task.
 `ScalaNativeRunTask.Main` tasks accept `args` (also settable from the command line with `--args='...'`), `environment`,
 and `workingDir`.
-`--args` uses the same quoting rules as Node `arguments`: whitespace splits tokens, quotes group a token, and a backslash escapes only a quote or whitespace.
+`--args` uses the same quoting rules as Node `arguments`: whitespace splits tokens, quotes group a token, and, outside single quotes, a backslash escapes only a quote or whitespace.
 A Windows path such as `C:\foo\bar.js` stays one argument.
 
 [source,groovy]
