@@ -777,8 +777,9 @@ In this mode, plugin:
 - propagates the Scala version set in the overall project's `build.gradle`, or in that project's `afterEvaluate`, to subprojects (so there is no need to set it
   manually in the subproject's `build.gradle`)
 - configures appropriate backend for each of the backend-specific subprojects
-- disables all source and archive tasks and unregisters all Scala sources in the overall project
-- disables all tasks in the `shared` subproject.
+- disables the source, archive, resource, and test tasks of the overall project.
+  When that project has a `src` directory, those sources are shared with every backend.
+- disables every task in the `shared` subproject except Help-group tasks, so `partialDependencyUpdates` can still run.
 
 Project layout for such setup is:
 [source]
@@ -993,9 +994,10 @@ with the configuration cache enabled:
 
 [source,groovy]
 ----
+def copiedJs = layout.buildDirectory.dir('copied-js')
 tasks.register('copyJs', Sync) {
   from tasks.named('link').flatMap { it.jsDirectory }
-  into jsDirectory
+  into copiedJs
 }
 ----
 
@@ -1176,7 +1178,8 @@ A task registered as `org.podval.tools.node.NodeTask.NodeRunTask` or
 After `npm install` succeeds, `nodeSetup` writes `build/node/setup.stamp`.
 A later `nodeSetup` still resolves Node.js.
 It skips `npm install` when `package.json` and `node_modules` are present and the stamp matches the resolved Node.js
-version, the `modules` and `devModules` lists, and the contents of `package.json`.
+version, the `modules` and `devModules` lists, the contents of `package.json`, and the contents of `package-lock.json`
+when that file is present.
 `clean` deletes the stamp.
 Deleting `node_modules` makes the next `nodeSetup` install again.
 An unpinned module stays at the version the last install resolved until the stamp no longer matches.
@@ -1452,10 +1455,11 @@ For linking of the test code, plugin adds `linkTest` task of type
 link:src/main/scala/org/podval/tools/scalanative/ScalaNativeLinkTask.scala[org.podval.tools.scalanative.ScalaNativeLinkTask.Test]
 ; all tasks of this type automatically depend on the `testClasses` task.
 
-Link tasks expose a `RegularFileProperty` named `outputFile` (the linked binary or library) and `nativeDirectory` (the
-clean output directory containing only the linked artifact, separate from clang intermediates in `workDirectory`), so
-downstream `Copy` / `Sync` tasks can wire `outputFile` declaratively (for example,
-`from tasks.named('link').flatMap { it.outputFile }`).
+Link tasks expose a `RegularFileProperty` named `outputFile` (the linked binary or library), so downstream `Copy` /
+`Sync` tasks can wire it declaratively (for example, `from tasks.named('link').flatMap { it.outputFile }`).
+`nativeDirectory` is an `@Internal` `File` for the clean output directory that contains only the linked artifact,
+separate from clang intermediates in `workDirectory`. It is not a `RegularFileProperty`, so it cannot be wired with
+`flatMap`.
 
 Link tasks have a number of properties that can be used to configure linking.
 Configurable properties with their defaults are:
@@ -1623,6 +1627,12 @@ Inclusion rules:
 When both the build script and `--tests` name test cases, a case is kept only when it satisfies both sides, and two
 wildcard patterns that do not contain each other select nothing.
 
+A method pattern needs a class name.
+A pattern with no class name, such as `"*canDoSomethingSpecific"` or `"*UiCheck"`, matches class names only, so it does not select a method.
+An exclude pattern that matches a class drops that class.
+`"org.example.FooTest.slow"` therefore skips every test in `FooTest`, not only `slow`.
+The sbt test interface cannot exclude one test case, and the plugin does not know the test-case names.
+
 The following patterns specify test classes to run:
 
 - `"*"`: all tests, just as if no includes are specified
@@ -1638,7 +1648,7 @@ The following patterns specify test cases to run:
 
 - `"org.podval.tools.test.SomeTestClass.success"`: specified test case in specified class (used by IntelliJ Idea, see
   <<testing-in-intellij>>)
-- `"org.podval.tools.test.SomeTestClass.succ*"`: test cases whose names start with "succ" in specified class.
+- `"org.podval.tools.test.SomeTestClass.succ*"`: test cases whose names contain "succ" in specified class.
 
 How much of a test-case pattern a framework honors is described with that framework below.
 The sbt selector limits are in link:implementation-notes.adoc[the implementation notes].

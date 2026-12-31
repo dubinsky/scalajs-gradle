@@ -28,6 +28,23 @@ class TestFilterTest extends AnyFlatSpec, TableDrivenPropertyChecks, Matchers:
     filter.matchClass("org.example.VerySlowTest") shouldBe None
     filter.matchClass("org.example.FastTest") shouldBe Some(TestFilterMatch.Suite)
 
+  it should "leave a method-only exclude unmatched and drop a class named by a method exclude" in:
+    // A method pattern needs a class name. *canDoSomethingSpecific matches no class, so the exclude drops nothing.
+    val methodOnly: TestFilter = TestFilter(Set.empty, Set("*canDoSomethingSpecific"), Set.empty)
+    methodOnly.matchClass("org.example.FooTest") shouldBe Some(TestFilterMatch.Suite)
+    TestFilterPattern("*canDoSomethingSpecific").matchClass("org.example.FooTest") shouldBe None
+    TestFilterPattern("*UiCheck").matchClass("org.example.SomeTest") shouldBe None
+
+    // Excluding one method drops the whole class. The sbt interface cannot exclude a single test case.
+    val methodExclude: TestFilter = TestFilter(Set.empty, Set("org.example.FooTest.slow"), Set.empty)
+    methodExclude.matchClass("org.example.FooTest") shouldBe None
+    methodExclude.matchClass("org.example.BarTest") shouldBe Some(TestFilterMatch.Suite)
+
+  it should "treat a trailing method wildcard as a substring" in:
+    TestFilter(Set("org.podval.tools.test.SomeTestClass.succ*"), Set.empty, Set.empty)
+      .matchClass("org.podval.tools.test.SomeTestClass") shouldBe
+      Some(TestFilterMatch.Tests(Set.empty, Set("succ")))
+
   it should "calculate included methods" in:
     val data: TableFor3[String, String, Option[TestFilterMatch]] = Table(
       ("input", "className", "match"),
