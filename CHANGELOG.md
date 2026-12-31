@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Keep Windows path backslashes in Node `arguments`, `--node-arguments`, `--npm-arguments`, and Scala Native `--args`.
   Outside single quotes, a backslash escapes only a quote or whitespace.
   `C:\foo\bar.js` and `\\server\share\file.js` stay intact, and `\\` is no longer collapsed to `\`.
+- Download the Node.js `linux-x64-musl` build on Linux x64 musl hosts, including Alpine.
+  Other musl architectures fail with a PATH fallback instead of installing a glibc build.
+- Look up `node` and `npm` on `PATH` again when `nodeSetup` runs on FreeBSD and unsupported musl,
+  including when the configuration-time lookup missed Node or the stored files disappeared.
+- Put the resolved Node `bin` directory first on `PATH` for Scala.js `run` and `test`, matching the `node` and `npm` tasks.
 - Match dependency artifacts before parsing compound versions, so an unrelated `+` version does not fail Scala Native configuration.
 - Look up declared dependencies in extended configurations such as `api`.
 - Select the plugin Scala library without depending on ambient classpath order, and recheck the whole library before shared sources attach.

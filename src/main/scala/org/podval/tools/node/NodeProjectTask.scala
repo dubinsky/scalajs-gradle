@@ -13,11 +13,12 @@ trait NodeProjectTask extends RunnerTask:
 
   @Internal def getNodeProjectRoot: Property[File]
 
-  // Captured at configuration. Execution does not recompute os.arch or uname.
+  // Captured at configuration for the download URL and install directory.
+  // nodeSetup recomputes libc and architecture at execution when deciding whether a download is allowed.
   @Internal def getNodeClassifier: Property[String]
 
   // Directory the archive unpacks into. Computed lazily from the configured version and classifier.
-  // Unset on FreeBSD when no download is performed.
+  // Unset on FreeBSD and unsupported musl when no download is performed.
   @Internal def getInstallRoot: DirectoryProperty
 
   @Internal def getSystemNode: RegularFileProperty
