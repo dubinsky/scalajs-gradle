@@ -102,7 +102,7 @@ class ConsumerErgonomicsTest extends AnyFlatSpec, Matchers:
     val reportScript =
       """tasks.register('report')
         |gradle.projectsEvaluated {
-        |  def deps = configurations.implementation.dependencies.collect { "${it.group}:${it.name}" }.sort().join(',')
+        |  def deps = configurations.implementation.allDependencies.collect { "${it.group}:${it.name}" }.sort().join(',')
         |  tasks.named('report').configure {
         |    def captured = deps
         |    doLast { println("IMPL_DEPS $captured") }

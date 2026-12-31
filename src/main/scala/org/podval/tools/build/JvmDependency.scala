@@ -38,6 +38,13 @@ trait JvmDependency extends Dependency:
     .map(Artifact.fromDependency)
     .flatMap(find)
 
+  final def findInDeclared(configuration: Configuration): Option[DependencyVersion] =
+    org.podval.tools.util.Configurations
+      .declaredDependencies(configuration)
+      .map(Artifact.fromDependency)
+      .flatMap(find)
+      .headOption
+
   final def findInClasspath(classpath: Iterable[File]): Option[DependencyVersion] =
     findAllInClasspath(classpath).headOption
 

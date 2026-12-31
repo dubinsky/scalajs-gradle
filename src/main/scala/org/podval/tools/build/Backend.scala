@@ -4,6 +4,7 @@ import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.gradle.api.{Project, Task as GTask}
 import org.gradle.api.tasks.TaskProvider
 import org.podval.tools.util.{Configurations, Tasks}
+import scala.jdk.CollectionConverters.SeqHasAsJava
 
 object Backend:
   trait Task[B <: Backend] extends GTask
@@ -85,37 +86,32 @@ abstract class Backend(
     pluginScalaLibrary: ScalaLibrary,
     projectScalaLibrary: () => ScalaLibrary,
     onSelected: String => Unit
-  ): Seq[(org.gradle.api.artifacts.Configuration, org.gradle.api.artifacts.Dependency)] =
-    val library: ScalaLibrary = projectScalaLibrary()
-    onSelected(library.scalaVersion.toString)
-    // Do not read these configurations here. That can fix the Scala library before a
-    // build-script afterEvaluate changes scala.scalaVersion.
-    requirementsForProvider(
-      project,
-      projectScalaLibrary = library,
-      pluginScalaLibrary  = pluginScalaLibrary
-    ).flatMap: many =>
-      val configuration = Configurations.configuration(project, many.configuration)
-      many.missing(project, library, Set.empty).map: dependency =>
-        configuration.getDependencies.add(dependency)
-        configuration -> dependency
-  
-  protected def dependencyConfigurationNames(project: Project): Seq[String]
-
-  // First pass must not read the configurations being filled.
-  protected def requirementsForProvider(
-    project: Project,
-    projectScalaLibrary: ScalaLibrary,
-    pluginScalaLibrary: ScalaLibrary
-  ): Seq[DependencyRequirement.Many] =
-    requirements(project, projectScalaLibrary, pluginScalaLibrary)
-
-  def reapplyRequirements(
-    project: Project,
-    projectScalaLibrary: ScalaLibrary,
-    pluginScalaLibrary: ScalaLibrary
   ): Unit =
-    requirements(project, projectScalaLibrary, pluginScalaLibrary).foreach(_.apply(project))
+    // Do not read implementation here. That can fix the Scala library before a
+    // build-script afterEvaluate changes scala.scalaVersion.
+    // The provider runs when the configuration is observed. It reads declared
+    // dependencies on the public configuration and its parents, not on the side
+    // configuration that holds the provider.
+    dependencyConfigurationNames(project).foreach: configurationName =>
+      // Reading a configuration from its own addAllLater provider is circular.
+      // The provider lives on a side configuration that the public one extends,
+      // and it reads declared dependencies on that public configuration and its parents.
+      val side = project.getConfigurations.maybeCreate(
+        Configurations.backendDependenciesPrefix + configurationName
+      )
+      side.setCanBeConsumed(false)
+      side.setCanBeResolved(false)
+      Configurations.configuration(project, configurationName).extendsFrom(side)
+      side.getDependencies.addAllLater(project.provider[java.lang.Iterable[org.gradle.api.artifacts.Dependency]]: () =>
+        val library: ScalaLibrary = projectScalaLibrary()
+        onSelected(library.scalaVersion.toString)
+        requirements(project, library, pluginScalaLibrary)
+          .filter(_.appliesTo(configurationName))
+          .flatMap(_.missing(project, library))
+          .asJava
+      )
+
+  protected def dependencyConfigurationNames(project: Project): Seq[String]
 
   protected def requirements(
     project: Project,

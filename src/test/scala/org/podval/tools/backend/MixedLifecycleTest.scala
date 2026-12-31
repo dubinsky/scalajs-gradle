@@ -212,6 +212,56 @@ class MixedLifecycleTest extends AnyFlatSpec, Matchers:
       )
       project.buildAndFail(s":$backend:jar") should include("does not match scala.scalaVersion")
 
+  "an explicit backend library" should "stay the only declaration after an early resolve" in:
+    Seq(
+      ("js", "org.scala-js:scalajs-library_2.13:1.22.0", "scalajs-library", "1.22.0", "1.23.0"),
+      ("native", "org.scala-native:scalalib_native0.5_2.13:2.13.18+0.5.13", "scalalib", "0.5.13", "0.5.14")
+    ).foreach: (backend, dependency, artifact, explicit, default) =>
+      val project = mixedBackend(s"$backend-explicit-library", backend)
+      Files.write(
+        File(project.projectDir, s"$backend/build.gradle"),
+        s"""scala.scalaVersion = '$scala213'
+           |dependencies {
+           |  implementation '$dependency'
+           |}
+           |afterEvaluate {
+           |  configurations.runtimeClasspath.resolve()
+           |}
+           |tasks.register('report') {
+           |  def versions = configurations.implementation.allDependencies.findAll {
+           |    it.name.startsWith('$artifact')
+           |  }.collect { it.version }.sort().join(',')
+           |  doLast { println 'VERSIONS ' + versions }
+           |}
+           |""".stripMargin
+      )
+      val output = project.build(s":$backend:report")
+      output should include("VERSIONS ")
+      output should include(explicit)
+      output should not include default
+
+  "junit4 on Scala 2" should "add the compiler plugin after an early resolve" in:
+    Seq("js", "native").foreach: backend =>
+      val project = mixedBackend(s"$backend-junit4-resolve", backend)
+      Files.write(
+        File(project.projectDir, s"$backend/build.gradle"),
+        s"""scala.scalaVersion = '$scala213'
+           |dependencies {
+           |  testImplementation scalaBackend.junit4()
+           |}
+           |afterEvaluate {
+           |  configurations.runtimeClasspath.resolve()
+           |}
+           |tasks.register('report') {
+           |  def names = configurations.testScalaCompilerPlugins.allDependencies.collect { it.name }.sort().join(',')
+           |  doLast { println 'PLUGINS ' + names }
+           |}
+           |""".stripMargin
+      )
+      val output = project.build(s":$backend:report")
+      val plugins = output.linesIterator.find(_.startsWith("PLUGINS ")).get.stripPrefix("PLUGINS ").trim
+      plugins should not be empty
+
   "backend configuration" should "run once on JS and Native" in:
     Seq("js", "native").foreach: backend =>
       val project = mixedBackend(s"once-$backend", backend)

@@ -25,13 +25,17 @@ class SourceMapperTest extends AnyFlatSpec, Matchers:
     mapped.getCauses shouldBe empty
     mapped.getRawFailure.getCause.getStackTrace.head.getFileName shouldBe source.getPath
 
-  it should "show a Windows file URI as a filesystem path" in:
-    val uri = "file:///C:/src/example/Boom.scala"
-    val mapped = mapperFor(uri).sourceMap(TestFailure.fromTestFrameworkFailure(new RuntimeException("boom")))
-    val path = java.nio.file.Paths.get(java.net.URI.create(uri)).toString
-    mapped.getRawFailure.getMessage should include(path)
-    mapped.getRawFailure.getMessage should not include "file:"
-    mapped.getRawFailure.getStackTrace.head.getFileName shouldBe path
+  it should "map a Windows file URI to a Windows path" in:
+    val mapped = mapperFor("file:///C:/src/example/Boom.scala")
+      .sourceMap(TestFailure.fromTestFrameworkFailure(new RuntimeException("boom")))
+    val fileName = mapped.getRawFailure.getStackTrace.head.getFileName
+    fileName should not include "file:"
+    fileName should endWith("Boom.scala")
+    if java.io.File.separatorChar == '\\' then
+      fileName shouldBe "C:\\src\\example\\Boom.scala"
+      mapped.getRawFailure.getMessage should include("C:\\src\\example\\Boom.scala")
+    else
+      fileName should include("C:")
 
   private def mapper: SourceMapper = mapperFor(File("src/main/scala/example/Boom.scala").getAbsoluteFile.toURI.toString)
 

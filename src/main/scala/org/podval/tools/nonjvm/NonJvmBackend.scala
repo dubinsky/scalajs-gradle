@@ -68,13 +68,13 @@ abstract class NonJvmBackend(
   ): Version =
     val libraryDependency: ScalaDependency = library(scalaLibrary)
     libraryDependency
-      .findInConfiguration(Configurations.implementation(project))
+      .findInDeclared(Configurations.implementation(project))
       .map(_.version.version)
       .getOrElse(libraryDependency.versionDefault)
 
   final def junit4present(project: Project): Boolean = junit4
     .dependency
-    .findInConfiguration(Configurations.testImplementation(project))
+    .findInDeclared(Configurations.testImplementation(project))
     .isDefined
 
   override def apply(
@@ -176,19 +176,6 @@ abstract class NonJvmBackend(
     Configurations.scalaCompilerPluginsName,
     Configurations.testScalaCompilerPluginsName
   )
-
-  final override protected def requirementsForProvider(
-    project: Project,
-    projectScalaLibrary: ScalaLibrary,
-    pluginScalaLibrary: ScalaLibrary
-  ): Seq[DependencyRequirement.Many] =
-    requirements(
-      project,
-      projectScalaLibrary,
-      pluginScalaLibrary,
-      library(projectScalaLibrary).versionDefault,
-      junit4present = false
-    )
 
   final override protected def requirements(
     project: Project,
