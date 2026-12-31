@@ -1487,7 +1487,8 @@ otherwise.
 `library-dynamic` writes `lib<project>-<mode>.so`, `.dylib` for a macOS target, or `.dll` for a Windows target.
 A dynamic library on an Apple target other than macOS, such as iOS or visionOS, uses `.so`.
 Static libraries on those targets stay `.a`.
-Mac Catalyst (`macabi`) uses `.dylib`.
+A dynamic Mac Catalyst (`macabi`) library uses `.dylib`.
+A static Mac Catalyst library stays `.a`.
 A test adds `-test` before the extension.
 `outputFile` follows the triple recorded from the task's `compileOptions`.
 A `-target` set only in `SCALANATIVE_COMPILE_OPTIONS` can make the linked file's name differ from `outputFile`, so set `-target` in `compileOptions`.

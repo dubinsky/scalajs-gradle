@@ -34,6 +34,7 @@ class NativeLinkOptionsTest extends AnyFlatSpec, Matchers:
     name(BuildTarget.LibraryDynamic, "x86_64-unknown-linux-gnu") shouldBe "libdemo-debug.so"
     name(BuildTarget.LibraryDynamic, "arm64-apple-macosx15.0.0") shouldBe "libdemo-debug.dylib"
     name(BuildTarget.LibraryDynamic, "arm64-apple-ios18.0-macabi") shouldBe "libdemo-debug.dylib"
+    name(BuildTarget.LibraryStatic, "arm64-apple-ios18.0-macabi") shouldBe "libdemo-debug.a"
     name(BuildTarget.LibraryDynamic, "arm64-apple-ios18.0") shouldBe "libdemo-debug.so"
     name(BuildTarget.LibraryDynamic, "arm64-apple-tvos18.0") shouldBe "libdemo-debug.so"
     name(BuildTarget.LibraryDynamic, "arm64-apple-watchos11.0") shouldBe "libdemo-debug.so"
