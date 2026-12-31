@@ -27,17 +27,25 @@ class Scala212WorkerTest extends AnyFlatSpec, Matchers:
       readNames.setAccessible(true)
       readNames.invoke(module, "1:11:a").asInstanceOf[Array[String]].toSeq shouldBe Seq("a")
 
-      // read parses those names, then loads the framework class. That class may itself need a Scala 3 library.
-      // read parses the names on this loader, then loads the framework class.
+      // read parses the names, then loads the framework class.
       // That framework class is built for Scala 3 and needs Mirror, which Scala 2.12 does not have.
+      val serialized: String = serializedRun()
+      val readFields: java.lang.reflect.Method =
+        module.getClass.getDeclaredMethod("readFields", classOf[String], Integer.TYPE)
+      readFields.setAccessible(true)
+      val fields: Array[String] = readFields.invoke(module, serialized, Integer.valueOf(9)).asInstanceOf[Array[String]]
+      readNames.invoke(module, fields(3)).asInstanceOf[Array[String]].toSeq shouldBe Seq("alpha")
       try
         val restored: AnyRef = module.getClass.getMethod("read", classOf[String])
-          .invoke(module, serializedRun())
+          .invoke(module, serialized)
           .asInstanceOf[AnyRef]
         restored.getClass.getMethod("className").invoke(restored).asInstanceOf[String] shouldBe "org.example.Foo"
         restored.getClass.getMethod("testNames").invoke(restored).asInstanceOf[Array[String]].toSeq shouldBe Seq("alpha")
       catch
         case error: java.lang.reflect.InvocationTargetException =>
+          // Names are parsed before the framework load, and they were asserted above.
+          // The remaining failure is the Scala 3 framework class, which this 2.12 loader cannot define.
+          // The production worker still receives the plugin Scala 3 library.
           val cause: Throwable = rootCause(error)
           cause.getClass.getName shouldBe "java.lang.ClassNotFoundException"
           cause.getMessage shouldBe "scala.deriving.Mirror$Singleton"
