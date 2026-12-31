@@ -120,8 +120,7 @@ final class MixedProject private(
 
   override def afterEvaluate(): Unit =
     // Next NotifyAfterEvaluate batch: a parent build-script afterEvaluate can still set
-    // scala.scalaVersion. Children inherit that version as an explicit value before
-    // the child build script, and through a lazy convention until that value is set.
+    // scala.scalaVersion. Children inherit that version through a lazy convention.
     project.afterEvaluate(_ => configureSharedSources())
 
   private def configureSharedSources(): Unit =

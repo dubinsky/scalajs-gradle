@@ -5,8 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- Compile ordinary shared directories such as `scala-common`, inherit the mixed-parent Scala version before the
-  backend build script, and let a build-script `afterEvaluate` set that version.
+- Compile ordinary shared directories such as `scala-common`, inherit the mixed-parent Scala version through a
+  lazy convention, and let a build-script `afterEvaluate` set that version.
   `evaluationDependsOnChildren()` requires the parent Scala version to be set before that call.
   Disable `processResources` and `test` on the mixed parent.
 - Attach IntelliJ shared sources to compile, resource, and sources-jar tasks during configuration, including the test tasks,
