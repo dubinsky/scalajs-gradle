@@ -30,18 +30,29 @@ object Selectors:
       DefaultTestClassDescriptor(testId, className)
 
   final case class NestedSuite(override val selector: NestedSuiteSelector) extends One(selector) with SuiteLike:
+    // Scala 3 case-class hashCode calls MurmurHash3.productHash(Product, Int, Boolean),
+    // which Scala 2.12 does not have. Keep this consistent with the case-class equals.
+    override def hashCode: Int =
+      if selector == null then 0 else selector.hashCode
     override def testDescriptor(testId: AnyRef, className: String): TestDescriptorInternal =
       DefaultTestClassDescriptor(testId, selector.suiteId)
 
   final case class Test(override val selector: TestSelector) extends One(selector) with TestLike:
+    override def hashCode: Int =
+      if selector == null then 0 else selector.hashCode
     override def testDescriptor(testId: AnyRef, className: String): TestDescriptorInternal =
       DefaultTestMethodDescriptor(testId, className, selector.testName)
 
   final case class NestedTest(override val selector: NestedTestSelector) extends One(selector) with TestLike:
+    override def hashCode: Int =
+      if selector == null then 0 else selector.hashCode
     override def testDescriptor(testId: AnyRef, className: String): TestDescriptorInternal =
       DefaultTestMethodDescriptor(testId, selector.suiteId, selector.testName)
 
   final case class Tests(override val selectors: Array[Selector]) extends Selectors:
+    // Case-class equals uses Array reference equality, so the hash is the array identity.
+    override def hashCode: Int =
+      if selectors == null then 0 else selectors.hashCode
     override def selector = SuiteSelector()
     override def isSuite: Boolean = true
     override def isTests: Boolean = true

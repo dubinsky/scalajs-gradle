@@ -9,9 +9,14 @@ object Result:
 
   case object Failed extends Result
 
-  final case class Failure(throwable: Throwable) extends Result
+  final case class Failure(throwable: Throwable) extends Result:
+    // Scala 3 case-class hashCode calls MurmurHash3.productHash(Product, Int, Boolean),
+    // which Scala 2.12 does not have. Keep this consistent with the case-class equals.
+    override def hashCode: Int =
+      if throwable == null then 0 else throwable.hashCode
 
-  final case class Skipped(hasThrowable: Boolean) extends Result
+  final case class Skipped(hasThrowable: Boolean) extends Result:
+    override def hashCode: Int = java.lang.Boolean.hashCode(hasThrowable)
   
   def apply(
     status: Status,
