@@ -107,7 +107,7 @@ abstract class Backend(
         onSelected(library.scalaVersion.toString)
         requirements(project, library, pluginScalaLibrary)
           .filter(_.appliesTo(configurationName))
-          .flatMap(_.missing(project, library))
+            .flatMap(_.missing(project))
           .asJava
       )
 
