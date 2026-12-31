@@ -50,10 +50,7 @@ object DependencyRequirement:
         configuration = configuration
       ))
 
-    def missing(
-      project: Project,
-      scalaLibrary: ScalaLibrary
-    ): Seq[org.gradle.api.artifacts.Dependency] =
+    def missing(project: Project): Seq[org.gradle.api.artifacts.Dependency] =
       val declared: Set[String] = Configurations
         .declaredDependencies(Configurations.configuration(project, configurationName))
         .map(_.getName)
