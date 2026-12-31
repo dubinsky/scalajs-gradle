@@ -438,6 +438,7 @@ See <<building-several-scala-versions>>.
 === Dependencies
 Plugin automatically adds to various Gradle configurations dependencies needed to support the backend used (if they were
 not added explicitly).
+A declaration on `api` counts, because `implementation` extends `api` when the `java-library` plugin is applied.
 
 Unless you want to override versions of some of those dependencies, the only dependencies you need to add to the project
 are the test framework(s) that you use.
@@ -1476,6 +1477,11 @@ The plugin does not split that element.
 `compileOptions` and `linkingOptions` are extra arguments, not a replacement.
 They are appended after the options Scala Native discovers.
 `SCALANATIVE_COMPILE_OPTIONS` and `SCALANATIVE_LINKING_OPTIONS` still apply and are still not Gradle inputs.
+Changing those variables, `SCALANATIVE_INCLUDE_DIRS`, or `SCALANATIVE_LIB_DIRS` does not by itself change the Native link cache key.
+The link task records the clang and clang++ paths, versions, and the effective target triple.
+Scala Native finds those compilers through `LLVM_BIN` or `PATH`.
+A `-target` pair or a `--target=` element in task `compileOptions` selects that triple.
+The triple input is the `Target:` value clang reports for those options.
 
 [source,groovy]
 ----

@@ -3,7 +3,7 @@ package org.podval.tools.scalanative
 import org.gradle.api.Project
 import org.gradle.api.Action
 import org.gradle.api.ActionConfiguration
-import org.gradle.api.artifacts.{ComponentMetadataContext, ComponentMetadataRule, DirectDependenciesMetadata}
+import org.gradle.api.artifacts.{CacheableRule, ComponentMetadataContext, ComponentMetadataRule, DirectDependenciesMetadata}
 import org.gradle.api.plugins.jvm.internal.JvmPluginServices
 import org.podval.tools.build.{DependencyRequirement, ScalaDependency, ScalaLibrary, ScalaBinaryVersion, Version}
 import org.podval.tools.nonjvm.NonJvmBackend
@@ -112,6 +112,7 @@ object ScalaNativeBackend extends NonJvmBackend(
 // from every resolved component. portable-scala-reflect's Scala 3 native consumers
 // still need that library's 2.13 artifact, but not its 0.5.2 Scala 2.13 native libraries.
 // Scala 3 before 3.8 still links scalalib for Scala 2.13.
+@CacheableRule
 abstract class DropMismatchedNativeLibraries @Inject() (
   backendScalaSuffix: String,
   scalaLibrarySuffix: String

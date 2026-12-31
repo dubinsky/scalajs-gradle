@@ -22,10 +22,8 @@ object ZioTest extends ScalaTestFramework(
   className = "zio.test.sbt.ZTestFramework",
   sharedPackages = List("zio.test.sbt"),
   tagOptions = TagOptions.OptionPerValue("-tags", "-ignore-tags"),
-  additionalOptions = Array(
-    // ZIO Test writes test report "test-reports-zio/output.json" into "target", which makes sense for sbt;
-    // changing it to something that makes sense for Gradle;
-    // location is hard-coded and thus not affected by changes to the project layout:
-    "-reports", "build/reports/tests"
-  )
-)
+  additionalOptions = Array.empty
+):
+  // ZIO Test writes test report "test-reports-zio/output.json" into "target", which makes sense for sbt.
+  override def additionalOptions(isJvm: Boolean, reportsDirectory: String): Array[String] =
+    Array("-reports", reportsDirectory)

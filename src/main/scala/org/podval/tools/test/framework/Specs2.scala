@@ -15,14 +15,13 @@ object Specs2 extends ScalaTestFramework(
   className = "org.specs2.runner.Specs2Framework",
   sharedPackages = List("org.specs2.runner"),
   tagOptions = TagOptions.ListWithoutEq("include", "exclude"),
-  additionalOptions = Array(
-    // specs2 writes "stats" into a "$project/target/specs2-reports/stats", which makes sense for sbt
-    // (on JVM; on non-JVM, it writes them into a memory store);
-    // changing it to something that makes sense for Gradle;
-    // location is hard-coded and thus not affected by changes to the project layout:
-    "stats.outdir", "build/reports/tests/specs2-reports/stats"
-  )
+  additionalOptions = Array.empty
 ):
+  // specs2 writes "stats" into a "$project/target/specs2-reports/stats", which makes sense for sbt
+  // (on JVM; on non-JVM, it writes them into a memory store).
+  override def additionalOptions(isJvm: Boolean, reportsDirectory: String): Array[String] =
+    Array("stats.outdir", java.io.File(reportsDirectory, "specs2-reports/stats").getAbsolutePath)
+
   // Latest version that supports Scala 2; v5 doesn't support it...
   val versionDefaultScala2: Version = Version("4.23.0")
 

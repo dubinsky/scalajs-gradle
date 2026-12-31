@@ -30,6 +30,9 @@ abstract class TestFramework(
   // which as of v1.2.4 throws an exception if a JVM-specific parameter is supplied on Scala.js or Scala Native.
   def additionalOptions(isJvm: Boolean): Array[String] = additionalOptions
 
+  def additionalOptions(isJvm: Boolean, reportsDirectory: String): Array[String] =
+    additionalOptions(isJvm)
+
   def dependency: JvmDependency
 
   final def withVersion(

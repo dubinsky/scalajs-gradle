@@ -71,7 +71,8 @@ class SbtTestFramework(
   dryRun: Provider[java.lang.Boolean],
   // delayed
   output: () => Output,
-  testEnvironment: () => TestEnvironment[?]
+  testEnvironment: () => TestEnvironment[?],
+  reportsDirectory: () => String
 ) extends TestFramework:
   override def getDisplayName: String = "SBT Test Framework"
 
@@ -87,7 +88,8 @@ class SbtTestFramework(
       this.testTaskTemporaryDir,
       this.dryRun,
       this.output,
-      this.testEnvironment
+      this.testEnvironment,
+      this.reportsDirectory
     )
   
   private var detector: Option[SbtTestFrameworkDetector] = None
@@ -119,7 +121,8 @@ class SbtTestFramework(
     args = options.getArgs.asScala.toArray,
     output = output(),
     dryRun = dryRun.get,
-    isJvm = testEnvironment().backend == JvmBackend
+    isJvm = testEnvironment().backend == JvmBackend,
+    reportsDirectory = reportsDirectory()
   )
 
   // I need to make sure that the plugin classes themselves are on the worker's classpath(s).

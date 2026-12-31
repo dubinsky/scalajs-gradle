@@ -42,10 +42,10 @@ final class SingleBackendProject(
     // Before state.configured(), so a project dependency freezes the suffixed jar name.
     project.afterEvaluate(_ => configureJarArtifacts())
 
-    sharedProjects.map(_.project).foreach(addSharedSources)
-
     val extension: BackendExtension = BackendExtension.get(project)
     extension.recheckScalaLibrary()
+
+    sharedProjects.map(_.project).foreach(addSharedSources)
     val projectScalaLibrary = extension.getScalaLibrary
     // Scan this project's Scala version. Shared copies attach matching sibling roots after this
     // when the share is evaluated later.

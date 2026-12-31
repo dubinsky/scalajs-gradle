@@ -32,7 +32,7 @@ trait JvmDependency extends Dependency:
     findAllInConfiguration(configuration).headOption
 
   final def findAllInConfiguration(configuration: Configuration): Seq[DependencyVersion] = configuration
-    .getDependencies
+    .getAllDependencies
     .asScala
     .toSeq
     .map(Artifact.fromDependency)
@@ -46,18 +46,20 @@ trait JvmDependency extends Dependency:
     .map(Artifact.fromFile)
     .flatMap(find)
 
-  private def find(artifact: Artifact): Option[DependencyVersion] = artifact
-    .version
-    .flatMap(Version.parse(isVersionCompound, _))
-    .flatMap: (version: Version.Pre) =>
-      val scalaVersion: Option[Version] = artifact.scalaVersion.map(Version(_))
-      val extension: Option[String] = this.extension
-      val found: Boolean =
-        isScalaVersion(scalaVersion) &&
-        artifact.group.fold(true)(_ == group) &&
-        (artifact.name == this.artifact) &&
-        (artifact.backend == backend.artifactSuffix) &&
-        (artifact.classifier == classifier) &&
-        ((artifact.extension == extension) || (extension.isEmpty && artifact.extension.contains("jar")))
+  private def find(artifact: Artifact): Option[DependencyVersion] =
+    val scalaVersion: Option[Version] = artifact.scalaVersion.map(Version(_))
+    val extension: Option[String] = this.extension
+    // Match the artifact before parsing the version. A compound lookup parses the
+    // text before '+' as a Scala version, and an unrelated dependency such as
+    // 0.1.0+12-abcdef must not fail that parse.
+    val found: Boolean =
+      isScalaVersion(scalaVersion) &&
+      artifact.group.fold(true)(_ == group) &&
+      (artifact.name == this.artifact) &&
+      (artifact.backend == backend.artifactSuffix) &&
+      (artifact.classifier == classifier) &&
+      ((artifact.extension == extension) || (extension.isEmpty && artifact.extension.contains("jar")))
 
-      Option.when(found)(fromVersion(scalaVersion = scalaVersion, version = version))
+    if !found then None
+    else artifact.version.flatMap(Version.parse(isVersionCompound, _)).map: (version: Version.Pre) =>
+      fromVersion(scalaVersion = scalaVersion, version = version)

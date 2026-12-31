@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+- Match dependency artifacts before parsing compound versions, so an unrelated `+` version does not fail Scala Native configuration.
+- Look up declared dependencies in extended configurations such as `api`.
+- Select the plugin Scala library without depending on ambient classpath order, and recheck the whole library before shared sources attach.
+- Track Native clang identity and the linker classpath as cache inputs, and follow the current log level on a configuration-cache hit.
+- Write Specs2 and ZIO Test reports under the project's build directory, and log the ZIO framework name without ANSI escapes.
 - Fix a Gradle daemon memory leak: store the Scala.js consumer `jsEnv` registry as a project
   extension so it is collected with the project, instead of a static `WeakHashMap` whose values
   retained their `Project` keys.
