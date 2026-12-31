@@ -10,7 +10,7 @@ abstract class TestFramework(
   val name: String,
   val nameSbt: String, // Name as reported by the framework
   val className: String,
-  val sharedPackages: List[String],
+  val sharedPackages: Array[String],
   val tagOptions: Option[TagOptions],
   val usesTestSelectorAsNested: Boolean,
   val additionalOptions: Array[String]
@@ -81,12 +81,28 @@ object TestFramework:
       frameworkSBT.getClass.getClassLoader
     )
   
-  def forNameSbt(nameSbt: String): TestFramework = find(_.nameSbt == nameSbt, nameSbt)
+  // Resolve one framework without initializing the others.
+  // TestClassRun.read runs in the worker, and each framework object can pull in backend classes.
+  def forNameSbt(nameSbt: String): TestFramework = nameSbt match
+    case "JUnit" => org.podval.tools.jvm.JUnit4Jvm
+    case "Scala.js JUnit test framework" => org.podval.tools.scalajs.JUnit4ScalaJS
+    case "Scala Native JUnit test framework" => org.podval.tools.scalanative.JUnit4ScalaNative
+    case "airspec" => framework.AirSpec
+    case "Hedgehog" => framework.Hedgehog
+    case "munit" => framework.MUnit
+    case "ScalaCheck" => framework.ScalaCheck
+    case "Scalaprops" => framework.Scalaprops
+    case "ScalaTest" => framework.ScalaTest
+    case "specs2" => framework.Specs2
+    case "utest" => framework.UTest
+    case "weaver-cats-effect" => framework.WeaverTest
+    case zio if zio.contains("ZIO Test") => framework.ZioTest
+    case _ => throw GradleException(s"Test framework for '$nameSbt' not found")
 
   def find(p: TestFramework => Boolean, what: String): TestFramework =
     arrayFind(all, p).getOrElse(throw GradleException(s"Test framework for '$what' not found"))
 
-  val all: Array[TestFramework] = Array(
+  lazy val all: Array[TestFramework] = Array(
     org.podval.tools.jvm.JUnit4Jvm,
     org.podval.tools.scalajs.JUnit4ScalaJS,
     org.podval.tools.scalanative.JUnit4ScalaNative,

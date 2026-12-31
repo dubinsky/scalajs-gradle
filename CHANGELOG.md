@@ -5,8 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- Parse `TestClassRun` with `java.lang.String` methods, and give the worker case classes an explicit `hashCode`,
+- Parse `TestClassRun` with `java.lang.String` methods and `Integer.parseInt`, and give the worker case classes an explicit `hashCode`,
   so a Scala 2.12 test worker does not call `scala.collection.StringOps` or `MurmurHash3.productHash`.
+  Framework lookup initializes only the named framework, and framework package lists are arrays.
   Sort `Files.listDirectories` by name.
   Annotate the Groovy `scalaDependency` and `pluginDependency` closures with `@DelegatesTo`.
 - Document the test-filter limits: a method pattern needs a class name, a method exclude drops the class, and

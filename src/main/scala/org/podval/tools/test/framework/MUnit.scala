@@ -12,7 +12,7 @@ object MUnit extends ScalaTestFramework(
   group = "org.scalameta",
   artifact = "munit",
   className = "munit.Framework",
-  sharedPackages = List("munit"),
+  sharedPackages = Array("munit"),
   tagOptions = TagOptions.ListWithEq("--include-tags", "--exclude-tags"),
   usesTestSelectorAsNested = true,
   versionDefault = Version("1.3.7"),

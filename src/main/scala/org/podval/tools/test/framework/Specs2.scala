@@ -13,9 +13,10 @@ object Specs2 extends ScalaTestFramework(
   artifact = "specs2-core",
   versionDefault = Version("5.11.0"),
   className = "org.specs2.runner.Specs2Framework",
-  sharedPackages = List("org.specs2.runner"),
+  sharedPackages = Array("org.specs2.runner"),
   tagOptions = TagOptions.ListWithoutEq("include", "exclude"),
-  additionalOptions = Array.empty
+  usesTestSelectorAsNested = false,
+  additionalOptions = new Array[String](0)
 ):
   // specs2 writes "stats" into a "$project/target/specs2-reports/stats", which makes sense for sbt
   // (on JVM; on non-JVM, it writes them into a memory store).

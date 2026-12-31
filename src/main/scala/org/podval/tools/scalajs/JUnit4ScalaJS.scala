@@ -12,5 +12,5 @@ object JUnit4ScalaJS extends NonJvmJUnit4TestFramework(
   artifact = "scalajs-junit-test-runtime",
   nameSbt = "Scala.js JUnit test framework",
   className = "com.novocode.junit.JUnitFramework",
-  sharedPackages = List("com.novocode.junit", "junit.framework", "junit.extensions", "org.junit")
+  sharedPackages = Array("com.novocode.junit", "junit.framework", "junit.extensions", "org.junit")
 )

@@ -10,7 +10,7 @@ abstract class NonJvmJUnit4TestFramework(
   artifact: String,
   nameSbt: String,
   className: String,
-  sharedPackages: List[String]
+  sharedPackages: Array[String]
 ) extends TestFramework(
   name = s"JUnit4-${backend.name}",
   nameSbt = nameSbt,
@@ -18,7 +18,7 @@ abstract class NonJvmJUnit4TestFramework(
   sharedPackages = sharedPackages,
   tagOptions = None,
   usesTestSelectorAsNested = JUnit4Jvm.usesTestSelectorAsNested,
-  additionalOptions = Array.empty
+  additionalOptions = new Array[String](0)
 ):
   final override def isBackendSupported(backend: Backend): Boolean = backend == this.backend
 

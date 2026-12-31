@@ -18,7 +18,7 @@ object JUnit4Jvm extends TestFramework(
   name = "JUnit4",
   nameSbt = "JUnit",
   className = "com.novocode.junit.JUnitFramework",
-  sharedPackages = List("com.novocode.junit", "junit.framework", "junit.extensions", "org.junit"),
+  sharedPackages = Array("com.novocode.junit", "junit.framework", "junit.extensions", "org.junit"),
   tagOptions = TagOptions.ListWithEq("--include-categories", "--exclude-categories"),
   usesTestSelectorAsNested = true,
   additionalOptions = Array(

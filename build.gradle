@@ -166,6 +166,10 @@ tasks.withType(Test).configureEach {
   if (value != null) {
     systemProperty('org.podval.tools.test.nestedMaxHeap', value)
   }
+  systemProperty(
+    'org.podval.tools.test.scala212Library',
+    configurations.scala212Default.singleFile.absolutePath
+  )
 }
 
 tasks.register('writeVersions', JavaExec) {
