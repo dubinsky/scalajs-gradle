@@ -779,7 +779,7 @@ In this mode, plugin:
 - configures appropriate backend for each of the backend-specific subprojects
 - disables the source, archive, resource, and test tasks of the overall project.
   When that project has a `src` directory, those sources are shared with every backend.
-- disables every task in the `shared` subproject except Help-group tasks, so `partialDependencyUpdates` can still run.
+- disables every task except Help-group tasks in each shared subproject, including a partial share such as `js-jvm`, so `partialDependencyUpdates` can still run.
 
 Project layout for such setup is:
 [source]
@@ -1620,8 +1620,8 @@ Inclusion rules:
 
 - If neither inclusions nor exclusions are specified, every test is included.
 - If only inclusions are specified, a test must match one of them.
-- If only exclusions are specified, a test must match none of them.
-- If both inclusions and exclusions are specified, a test must match one inclusion and no exclusion.
+- If only exclusions are specified, a class is kept when no exclude pattern matches it.
+- If both inclusions and exclusions are specified, a class must match one inclusion, and it is dropped when any exclude pattern matches it.
 - If both the build script and `--tests` specify inclusions, a test must match both.
 
 When both the build script and `--tests` name test cases, a case is kept only when it satisfies both sides, and two

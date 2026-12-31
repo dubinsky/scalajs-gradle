@@ -29,7 +29,7 @@ class TestFilterTest extends AnyFlatSpec, TableDrivenPropertyChecks, Matchers:
     filter.matchClass("org.example.FastTest") shouldBe Some(TestFilterMatch.Suite)
 
   it should "leave a method-only exclude unmatched and drop a class named by a method exclude" in:
-    // A method pattern needs a class name. *canDoSomethingSpecific matches no class, so the exclude drops nothing.
+    // A method pattern needs a class name. *canDoSomethingSpecific is a class glob, so the exclude drops no class here.
     val methodOnly: TestFilter = TestFilter(Set.empty, Set("*canDoSomethingSpecific"), Set.empty)
     methodOnly.matchClass("org.example.FooTest") shouldBe Some(TestFilterMatch.Suite)
     TestFilterPattern("*canDoSomethingSpecific").matchClass("org.example.FooTest") shouldBe None
@@ -44,6 +44,9 @@ class TestFilterTest extends AnyFlatSpec, TableDrivenPropertyChecks, Matchers:
     TestFilter(Set("org.podval.tools.test.SomeTestClass.succ*"), Set.empty, Set.empty)
       .matchClass("org.podval.tools.test.SomeTestClass") shouldBe
       Some(TestFilterMatch.Tests(Set.empty, Set("succ")))
+    // sbt TestWildcardSelector selects a name that contains the string, including one that does not start with it.
+    "asuccess".contains("succ") shouldBe true
+    "asuccess".startsWith("succ") shouldBe false
 
   it should "calculate included methods" in:
     val data: TableFor3[String, String, Option[TestFilterMatch]] = Table(
