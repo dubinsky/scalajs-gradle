@@ -151,6 +151,20 @@ class MixedLifecycleTest extends AnyFlatSpec, Matchers:
     output should include("PROCESS false")
     output should include("TEST false")
 
+  "a backend build script" should "keep the inherited Scala version when it replaces the convention" in:
+    val project = mixed("replaced-convention")
+    Files.write(
+      File(project.projectDir, "jvm/build.gradle"),
+      """scala.scalaVersion.convention(providers.gradleProperty('missingScalaVersion'))
+        |tasks.register('report') {
+        |  def version = scala.scalaVersion
+        |  doLast { println "VERSION ${version.get()}" }
+        |}
+        |""".stripMargin
+    )
+    val output = project.build("report")
+    output should include(s"VERSION $scala3")
+
   "a custom archive appendix" should "keep Gradle's dash" in:
     val project = TestProject(Seq("mixed-lifecycle", "appendix"))
     val writer = project.writer(None)
